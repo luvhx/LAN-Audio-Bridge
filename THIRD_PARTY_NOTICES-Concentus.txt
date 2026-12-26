@@ -1,0 +1,5 @@
+LAN Audio Bridge bundles Concentus for Opus encoding/decoding.
+- Concentus C# 1.1.7 by Logan Stromberg / Xiph.Org Opus: https://github.com/lostromb/concentus
+- Concentus Java 1.0.2 (io.github.jaredmdobson:concentus): https://repo1.maven.org/maven2/io/github/jaredmdobson/concentus/1.0.2/
+Opus codec technology is covered by the Xiph.Org BSD-style license: https://opus-codec.org/license/
+Opus is a lossy perceptual codec. LAN Audio Bridge uses it only in the low-bandwidth transport profile; PCM16/FLOAT32 modes remain available.

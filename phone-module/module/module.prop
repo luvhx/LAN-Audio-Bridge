@@ -1,0 +1,6 @@
+id=link3_audio_bridge
+name=LAN Audio Bridge (Root)
+version=1.0.0
+versionCode=10000
+author=Link3 Audio Bridge
+description=Generic ARM64 root receiver: LAN PCM -> USB DAC via ALSA hw/plughw, LAN control API on TCP 4011, UDP discovery on 4012. No container required.

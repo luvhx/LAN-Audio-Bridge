@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LAN Audio Bridge</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="hero">
+      <div class="brand">
+        <div class="brandmark" aria-hidden="true">
+          <svg viewBox="0 0 48 48"><path d="M9 26h5l3-9 5 18 4-24 4 20 3-8h6"/></svg>
+        </div>
+        <div>
+          <h1>LAN Audio Bridge</h1>
+          <p>Windows <span>→</span> 局域网 <span>→</span> 手机 <span>→</span> USB 音频</p>
+        </div>
+      </div>
+      <div class="hero-status"><span id="senderBadge" class="pill neutral"><i></i>检查发送端</span></div>
+    </header>
+
+    <main>
+      <div class="grid">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>发送端</h2>
+              <p>选择声音来源并发送到局域网设备</p>
+            </div>
+            <div class="card-icon blue">
+              <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 20h8M12 17v3"/></svg>
+            </div>
+          </div>
+          <form id="winForm" autocomplete="off">
+            <div class="form-row two">
+              <label>目标设备 IP<input id="dest" inputmode="decimal" spellcheck="false"></label>
+              <label>UDP 端口<input id="port" type="number" min="1" max="65535"></label>
+            </div>
+            <label>声音来源
+              <select id="device"></select>
+            </label>
+            <div class="form-row two align-end">
+              <label>采集缓冲（ms）<input id="captureBuffer" type="number" min="5" max="200" step="5"></label>
+              <label class="switch-row"><input id="autoStart" type="checkbox"><span class="toggle"></span><span>登录 Windows 后自动启动</span></label>
+            </div>
+          </form>
+          <div class="output-box">
+            <div>
+              <span class="eyebrow">Windows 当前默认输出</span>
+              <strong id="defaultOutput">正在读取…</strong>
+            </div>
+            <div class="btn-row">
+              <button id="btnCable" class="btn primary">切到虚拟声卡</button>
+              <button id="btnLocal" class="btn secondary">恢复本机扬声器</button>
+            </div>
+          </div>
+          <div class="actions">
+            <button id="btnSave" class="btn primary"><span class="btn-ico">✓</span>保存并应用</button>
+            <button id="btnToggle" class="btn secondary">停止发送</button>
+            <button id="btnTone" class="btn secondary"><span class="play">▸</span><span id="toneLabel">播放测试音</span></button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2>手机接收端</h2>
+              <p>实时状态与 USB 音频输出</p>
+            </div>
+            <div class="card-icon teal">
+              <svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M10 18.5h4M9 7h6M9 10h6"/></svg>
+            </div>
+          </div>
+          <div class="endpoint-row">
+            <label>设备控制地址
+              <input id="endpoint" spellcheck="false" placeholder="IP:4011">
+            </label>
+            <button id="btnDiscover" class="btn accent">自动发现</button>
+            <button id="btnRefresh" class="btn secondary">刷新</button>
+          </div>
+
+          <div id="phonePanel" class="status-panel offline">
+            <div class="phone-head"><span class="dot"></span><strong id="phoneHead">正在查找设备…</strong></div>
+            <div class="status-grid">
+              <div><span>接收进程</span><b id="phPid">—</b></div>
+              <div><span>USB 设备</span><b id="phUsb">—</b></div>
+              <div class="wide"><span>硬件格式</span><b id="phFormat">—</b></div>
+              <div><span>输出方式</span><b id="phMode">—</b></div>
+              <div><span>播放状态</span><b id="phState">—</b></div>
+              <div><span>接收缓冲</span><b id="phLatency">—</b></div>
+              <div><span>唤醒锁</span><b id="phWake">—</b></div>
+              <div><span>错误记录</span><b id="phErrors">—</b></div>
+              <div><span>排队帧数</span><b id="phDelay">—</b></div>
+              <div><span>欠载计数</span><b id="phUnderruns">—</b></div>
+              <div><span>时钟补偿帧</span><b id="phInserted">—</b></div>
+              <div><span>统计运行时长</span><b id="phStatsAge">—</b></div>
+            </div>
+            <p id="phoneHint" class="phone-hint">正在查询局域网设备。</p>
+          </div>
+
+          <div class="latency-block">
+            <div class="latency-title"><span>接收缓冲</span><span id="latencyFrames" class="muted">—</span></div>
+            <div class="latency-row">
+              <div class="number-wrap"><input id="latency" type="number" min="100" max="3000" step="50"><span>ms</span></div>
+              <div class="presets">
+                <button class="preset" data-ms="1000">1000</button>
+                <button class="preset" data-ms="500">500</button>
+                <button class="preset" data-ms="300">300</button>
+                <button class="preset" data-ms="200">200</button>
+                <button class="preset" data-ms="100">100</button>
+              </div>
+            </div>
+            <p class="hint">数值越小延迟越低，但网络不稳定时更容易断音。建议先用 500 ms。</p>
+            <button id="btnApplyLatency" class="btn primary wide-btn">应用缓冲设置</button>
+          </div>
+
+          <details class="advanced">
+            <summary><span><b>高级设置</b><small>输出后端、兼容与采样率选项</small></span><i>展开</i></summary>
+            <div class="advanced-body">
+              <div class="backend-row">
+                <div><b>手机输出后端</b><span>原生系统音频优先稳定；ALSA 直通用于兼容或实验。</span></div>
+                <button id="btnBackendAndroid" class="btn secondary">系统原生</button>
+                <button id="btnBackendAlsa" class="btn secondary">ALSA 直通</button>
+              </div>
+              <div class="force-block">
+                <div class="force-head"><strong>输出参数</strong><span>通常保持自动</span></div>
+                <label class="max-mode"><input id="policyMax" type="checkbox"><span class="max-check">MAX</span><span><b>DAC 上限模式</b>：由 ALSA 上采样到设备标称上限；不增加音质，可能降低稳定性。</span></label>
+                <div class="force-grid">
+                  <label>ALSA 设备<input id="forceDevice" placeholder="自动" spellcheck="false"></label>
+                  <label>格式<select id="forceFormat"><option value="auto">自动</option><option value="S16_LE">S16_LE</option><option value="S24_LE">S24_LE</option><option value="S24_3LE">S24_3LE</option><option value="S32_LE">S32_LE</option><option value="S32_BE">S32_BE</option></select></label>
+                  <label>采样率 Hz<input id="forceRate" placeholder="自动" inputmode="numeric"></label>
+                  <label>声道<input id="forceChannels" placeholder="自动" inputmode="numeric"></label>
+                </div>
+                <div class="force-actions">
+                  <button id="btnApplyForce" class="btn secondary">应用参数</button>
+                  <button id="btnAutoForce" class="btn secondary">恢复自动</button>
+                </div>
+              </div>
+              <div class="win-high">
+                <div><b>Windows 高规格匹配</b><span id="winHighText">读取 Windows 输出格式…</span></div>
+                <button id="btnWinHigh" class="btn accent">启用</button>
+              </div>
+              <p class="hint">高级选项主要面向 ALSA 后端或兼容排障。系统原生后端的实际输出规格由手机系统和 USB 硬件决定。</p>
+            </div>
+          </details>
+        </section>
+      </div>
+
+      <section class="card logs-card">
+        <div class="logs-head">
+          <div>
+            <h2>运行日志</h2>
+            <p>关闭页面不影响后台音频；再次运行程序即可重新打开。</p>
+          </div>
+          <span id="actionStatus" class="muted">就绪</span>
+        </div>
+        <pre id="logView" class="terminal">正在加载日志…</pre>
+      </section>
+      <footer>LAN Audio Bridge <span>v1.0.0</span> · 本地控制台</footer>
+    </main>
+  </div>
+  <div id="toast" class="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>

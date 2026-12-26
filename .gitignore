@@ -1,0 +1,26 @@
+# User/runtime data
+.tools/
+.publish/
+logs/
+config/lan-audio.ini
+*.log
+*.pid
+*.tmp
+*.user
+
+# Build intermediates
+bin/
+obj/
+node_modules/
+__pycache__/
+*.pdb
+*.pyc
+
+# Local editor / OS files
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# The two ready-to-use packages under dist/ are intentional release artifacts.
