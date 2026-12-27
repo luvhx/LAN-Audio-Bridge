@@ -5,13 +5,13 @@
 - **Windows → Android**：把Windows声音无线送到手机连接的USB DAC。
 - **Android → Windows**：把手机麦克风送回Windows，作为虚拟麦克风输入。
 
-手机与电脑需在同一局域网。项目包含Android APK、Windows原生程序、安装包及便携包。
+手机与电脑需在同一局域网。项目包含Android APK、Windows托盘服务与本地浏览器Web控制台、安装包及便携包。
 
 ## 功能
 
 ### Windows → Android
 
-- Windows原生界面：状态与发送、手机麦克风、运行日志。
+- Windows端使用本地浏览器Web控制台（`http://127.0.0.1:17865/`）：状态与发送、手机麦克风、日志二级窗口、自动发现、开机自启。
 - Android接收端提供免root AudioTrack和root ALSA兼容两种输出路线。
 - 两种网络编码：**Opus** 和原始 **FLOAT32**。
 - Windows读取所选播放端点的当前WASAPI MixFormat采样率，不再固定按48kHz发送原始音频。
@@ -65,7 +65,7 @@ Windows发送器与手机麦克风共用CABLE虚拟声卡路径：
 
 1. USB-C/OTG连接DAC到手机，手机和电脑连接同一WiFi。
 2. 安装并打开Android APK。
-3. 启动Windows端`app/LanAudioBridge.exe`，确认或填写手机IP，也可自动发现。
+3. 启动Windows端`app/LanAudioBridge.exe`，托盘服务会在默认浏览器打开本地Web控制台；关闭网页不会停止后台服务，点击托盘图标可重新打开。确认或填写手机IP，也可自动发现。
 4. 选择捕获声卡，点击**保存并应用**或**开始发送**。
 5. 手机状态显示USB DAC和运行状态后即有音频输出。
 
@@ -130,7 +130,7 @@ Windows发送器与手机麦克风共用CABLE虚拟声卡路径：
 - 界面打开时保持亮屏。
 - 重置全部设置：恢复手机端默认路线、编码参数和设置项，不修改Windows配置。
 
-### Windows界面
+### Windows Web控制台
 
 - 目标手机IP、UDP端口：手机接收端地址，UDP默认4010。
 - 自动发现设备：发现局域网内运行接收端APK的设备。
@@ -142,18 +142,18 @@ Windows发送器与手机麦克风共用CABLE虚拟声卡路径：
 - 播放测试音：通过当前Windows默认输出播放测试音。
 - 接收端缓冲：只读显示手机设置的目标和分配帧数。
 - 手机麦克风：开启/停止，显示接收状态和虚拟麦克风名称。
-- 运行日志页：查看后端动作和最近发送器日志。
+- 查看运行日志：在独立浏览器二级窗口查看后端动作和最近发送器日志，自动刷新。
 
 ## 发布文件
 
 - `LAN-Audio-Receiver-APK-v1.0.0.apk`：Android接收端与手机麦克风，APK内置可选root ALSA helper。
-- `LAN-Audio-Bridge-Web-v1.0.0.zip`：Windows便携包，解压后运行`app/LanAudioBridge.exe`。
-- `LAN-Audio-Bridge-Setup-v1.0.0.exe`：Windows安装包。
+- `LAN-Audio-Bridge-Web-v1.0.0.zip`：精简Windows便携包，解压后运行`app/LanAudioBridge.exe`；包含Web控制台、托盘服务、音频发送器和原版VB-CABLE安装包。
+- `LAN-Audio-Bridge-Setup-v1.0.0.exe`：Windows安装包，创建程序和“虚拟声卡驱动向导”快捷方式。
 
 ## 环境与限制
 
-- Windows端提供原生WPF界面，不需要浏览器或WebView。
-- 需要Windows已安装VB-Audio Virtual Cable；Windows→Android回环和手机虚拟麦克风均使用它。
+- Windows端没有原生WPF窗口；`LanAudioBridge.exe`只运行本地服务与托盘，浏览器访问回环地址`127.0.0.1:17865`。默认浏览器即可，不使用远程CDN或第三方前端库。
+- Windows→Android回环和手机虚拟麦克风需要VB-Audio Virtual Cable。便携包和安装器携带原作者提供的未修改`VBCABLE_Driver_Pack43.zip`（来源`www.vb-cable.com`，donationware）。安装器/开始菜单的“虚拟声卡驱动向导”会检测CABLE端点，并在缺少驱动时启动原版`VBCABLE_Setup_x64.exe`；驱动安装由Windows请求管理员权限并由原版安装程序完成，本程序不静默安装或修改驱动。原包许可允许原样分发，集成到其他安装流程需作者许可，因此向导仅作独立引导。
 - root ALSA路线需要用户在手机上明确授权。未root设备使用AudioTrack路线。
 - WASAPI共享捕获不是独占/bit-perfect输出；高位深和理论参数不保证最终DAC/HAL原生支持。
 - Android麦克风需要`RECORD_AUDIO`权限，并以前台服务保持采集。

@@ -6,6 +6,7 @@ $shell = New-Object -ComObject WScript.Shell
 $shortcuts = @(
     (Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'LAN Audio Bridge.lnk'),
     (Join-Path ([Environment]::GetFolderPath('Programs')) 'LAN Audio Bridge.lnk'),
+    (Join-Path ([Environment]::GetFolderPath('Programs')) '虚拟声卡驱动向导.lnk'),
     (Join-Path ([Environment]::GetFolderPath('Startup')) 'LAN Audio Bridge Sender.lnk')
 )
 foreach ($s in $shortcuts) { if (Test-Path -LiteralPath $s) { Remove-Item -LiteralPath $s -Force } }

@@ -3,14 +3,13 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Net;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using LanAudioBridge;
 
-/// <summary>Windows tray and dedicated dashboard window for LAN Audio Bridge.</summary>
+/// <summary>Windows tray launcher for the local browser Web console.</summary>
 internal sealed class TrayContext : ApplicationContext
 {
     private readonly string url;
@@ -21,8 +20,6 @@ internal sealed class TrayContext : ApplicationContext
     private readonly System.Windows.Forms.Timer poll;
     private readonly EventWaitHandle showEvent;
     private readonly Control invoker;
-    private System.Windows.Application wpfApp;
-    private DashboardWindow dashboard;
     private bool senderRunning;
     private bool busy;
     private bool disposed;
@@ -34,27 +31,10 @@ internal sealed class TrayContext : ApplicationContext
         Program.Log("托盘：初始化。");
         invoker = new Control();
         invoker.CreateControl();
-        ManualResetEventSlim wpfReady = new ManualResetEventSlim(false);
-        Thread wpfThread = new Thread(delegate()
-        {
-            try
-            {
-                wpfApp = new System.Windows.Application();
-                wpfApp.ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown;
-                wpfReady.Set();
-                wpfApp.Run();
-            }
-            catch (Exception ex) { wpfReady.Set(); Program.Log("原生界面线程失败：" + ex); }
-        });
-        wpfThread.IsBackground = true;
-        wpfThread.SetApartmentState(ApartmentState.STA);
-        wpfThread.Name = "Native dashboard (WPF)";
-        wpfThread.Start();
-        wpfReady.Wait(3500);
         menu = new ContextMenuStrip();
-        ToolStripMenuItem open = new ToolStripMenuItem("打开控制台");
+        ToolStripMenuItem open = new ToolStripMenuItem("打开Web控制台");
         open.Font = new Font(open.Font, FontStyle.Bold);
-        open.Click += delegate { ShowDashboard(); };
+        open.Click += delegate { OpenConsole(); };
         stateItem = new ToolStripMenuItem("发送端：检查中…");
         stateItem.Enabled = false;
         toggleItem = new ToolStripMenuItem("开始发送");
@@ -75,13 +55,13 @@ internal sealed class TrayContext : ApplicationContext
         menu.Items.Add(exit);
         icon = new NotifyIcon();
         icon.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
-            icon.Text = "LAN Audio Bridge：正在启动";
+        icon.Text = "LAN Audio Bridge：正在启动";
         icon.ContextMenuStrip = menu;
         icon.Visible = true;
         Program.Log("托盘：NotifyIcon 已显示。");
         icon.MouseClick += delegate(object s, MouseEventArgs e)
         {
-            if (e.Button == MouseButtons.Left) ShowDashboard();
+            if (e.Button == MouseButtons.Left) OpenConsole();
         };
         poll = new System.Windows.Forms.Timer();
         poll.Interval = 3500;
@@ -91,41 +71,34 @@ internal sealed class TrayContext : ApplicationContext
         {
             try
             {
-                while (!disposed && showEvent.WaitOne()) ShowDashboard();
+                while (!disposed && showEvent.WaitOne()) OpenConsole();
             }
             catch { }
         });
         waiter.IsBackground = true;
-        waiter.Name = "Show dashboard signal";
+        waiter.Name = "Show web console signal";
         waiter.Start();
         RefreshState();
         Program.Log("托盘：初始化完成，发送状态=" + senderRunning);
-        if (!silentStart) ShowDashboard();
+        if (!silentStart) OpenConsole();
         if (silentStart && icon.Visible)
-            icon.ShowBalloonTip(1800, "LAN Audio Bridge", "服务正在后台运行，点击托盘图标打开控制台。", ToolTipIcon.Info);
+            icon.ShowBalloonTip(1800, "LAN Audio Bridge", "服务正在后台运行，点击托盘图标在浏览器打开Web控制台。", ToolTipIcon.Info);
     }
 
-    private void ShowDashboard()
+    private void OpenConsole()
     {
         if (disposed) return;
         try
         {
-            if (invoker.InvokeRequired) { invoker.BeginInvoke(new Action(ShowDashboard)); return; }
-            if (wpfApp == null) { SetStateText("原生界面尚未就绪"); return; }
-            wpfApp.Dispatcher.BeginInvoke(new Action(delegate
-            {
-                if (dashboard == null)
-                {
-                    dashboard = new DashboardWindow(url);
-                    dashboard.Closed += delegate { dashboard = null; };
-                }
-                if (dashboard.WindowState == System.Windows.WindowState.Minimized) dashboard.WindowState = System.Windows.WindowState.Normal;
-                if (!dashboard.IsVisible) dashboard.Show();
-                dashboard.Activate();
-                dashboard.Focus();
-            }));
+            if (invoker.InvokeRequired) { invoker.BeginInvoke(new Action(OpenConsole)); return; }
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            Program.Log("托盘：已在默认浏览器打开Web控制台。");
         }
-        catch (Exception ex) { SetStateText("窗口打开失败：" + ex.Message); Program.Log("托盘：窗口打开失败 " + ex); }
+        catch (Exception ex)
+        {
+            SetStateText("打开浏览器失败：" + ex.Message);
+            Program.Log("托盘：打开Web控制台失败 " + ex.Message);
+        }
     }
 
     private string Request(string method, string path, string body, int timeout)
@@ -214,15 +187,6 @@ internal sealed class TrayContext : ApplicationContext
         disposed = true;
         try { poll.Stop(); poll.Dispose(); } catch { }
         try { icon.Visible = false; icon.Dispose(); } catch { }
-        try
-        {
-            if (wpfApp != null) wpfApp.Dispatcher.Invoke(new Action(delegate
-            {
-                if (dashboard != null) dashboard.Close();
-                wpfApp.Shutdown();
-            }));
-        }
-        catch { }
         try { Program.RequestExit(); } catch { }
         ExitThread();
     }

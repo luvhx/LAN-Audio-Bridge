@@ -1,275 +1,407 @@
-const $ = id => document.getElementById(id);
-const ui = {
-  dest: $('dest'), port: $('port'), device: $('device'), captureBuffer: $('captureBuffer'),
-  autoStart: $('autoStart'), endpoint: $('endpoint'), latency: $('latency'),
-  forceDevice: $('forceDevice'), forceFormat: $('forceFormat'), forceRate: $('forceRate'), forceChannels: $('forceChannels'), policyMax: $('policyMax')
-};
-let state = null;
-let phoneOnline = false;
-let dirtyWin = false;
-let dirtyLatency = false;
-let dirtyForce = false;
-let busy = false;
-let toastTimer = null;
-let toneTimer = null;
-let phoneRate = 48000;
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const logMode = new URLSearchParams(location.search).get('view') === 'logs';
+  let state = null;
+  let busy = false;
+  let dirty = false;
+  let toastTimer = 0;
+  let deviceKey = '';
+  let logWindow = null;
+  let lastLogText = '';
+  let logPaintPending = false;
 
-async function api(path, options = {}) {
-  const res = await fetch(path, { method: options.method || 'GET', headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=utf-8' }, body: options.body || undefined, cache: 'no-store' });
-  let data;
-  try { data = await res.json(); } catch { throw new Error('服务返回了无效数据'); }
-  if (!res.ok || data.ok === false) throw new Error(data.error || '请求失败');
-  return data;
-}
-
-function toast(message, kind = '') {
-  const t = $('toast'); t.textContent = message; t.className = 'toast show ' + kind;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = 'toast'; }, 3600);
-}
-
-function setAction(text) { $('actionStatus').textContent = text; }
-
-function setBadge(el, text, cls) { el.innerHTML = '<i></i>' + text; el.className = 'pill ' + cls; }
-
-function setValue(el, value) { el.textContent = value == null || value === '' ? '—' : String(value); }
-
-function markClass(el, cls) { el.classList.remove('good', 'bad'); if (cls) el.classList.add(cls); }
-
-function updateFrames() {
-  const ms = Number(ui.latency.value || 0);
-  $('latencyFrames').textContent = ms > 0 ? `≈ ${ms * phoneRate / 1000} 帧` : '—';
-  document.querySelectorAll('.preset').forEach(b => b.classList.toggle('active', Number(b.dataset.ms) === ms));
-}
-
-function populateWindows(cfg, devices) {
-  ui.dest.value = cfg.destination;
-  ui.port.value = cfg.port;
-  ui.captureBuffer.value = cfg.captureBufferMs;
-  ui.autoStart.checked = !!cfg.autoStart;
-  const names = Array.from(new Set([...(devices || []), cfg.captureDevice].filter(Boolean)));
-  ui.device.innerHTML = '';
-  names.forEach(name => { const o = document.createElement('option'); o.value = name; o.textContent = name; ui.device.appendChild(o); });
-  ui.device.value = cfg.captureDevice;
-  dirtyWin = false;
-}
-
-function renderState(st, forceFill = false) {
-  state = st;
-  const rt = st.runtime, cfg = st.config;
-  setBadge($('senderBadge'), rt.senderRunning ? '正在发送' : '已停止', rt.senderRunning ? 'ok' : 'bad');
-  $('btnToggle').textContent = rt.senderRunning ? '停止发送' : '开始发送';
-  const out = $('defaultOutput'); out.textContent = rt.defaultOutput || '未检测到默认播放设备';
-  out.classList.toggle('local', !rt.defaultIsVirtual);
-  if (forceFill || !dirtyWin) populateWindows(cfg, st.devices);
-  const wr = rt.endpointRate || 48000;
-  $('winHighText').textContent = rt.windowsHighRate ? `Windows 输出 ${wr} Hz · 高规格匹配已启用（实际以输出后端和硬件为准）` : `Windows 输出 ${wr} Hz · 可按设备能力尝试更高规格`;
-  $('btnWinHigh').textContent = rt.windowsHighRate ? '恢复 48 kHz' : '启用高规格';
-  if (forceFill && !dirtyLatency) { ui.latency.value = cfg.receiverLatencyMs; updateFrames(); }
-  const sender = (st.logs && st.logs.sender) || [];
-  const actions = (st.logs && st.logs.actions) || [];
-  const logs = [...actions.slice(-8), ...(sender.length ? ['──── 发送端日志 ────'] : []), ...sender.slice(-8)];
-  const view = $('logView');
-  const stick = view.scrollTop + view.clientHeight >= view.scrollHeight - 22;
-  view.textContent = logs.join('\n') || '暂无日志';
-  if (stick) view.scrollTop = view.scrollHeight;
-  if (phoneOnline && st.phone) renderPhone(st.phone, false);
-}
-
-async function refreshState(forceFill = false) {
-  if (busy) return;
-  try { renderState(await api('/api/state'), forceFill); }
-  catch (e) { setAction('后台服务连接中断：' + e.message); }
-}
-
-function renderOffline(message) {
-  phoneOnline = false;
-  const panel = $('phonePanel'); panel.className = 'status-panel warn';
-  $('phoneHead').textContent = '设备未响应';
-  ['phPid', 'phUsb', 'phFormat', 'phMode', 'phState', 'phLatency', 'phWake', 'phErrors', 'phDelay', 'phUnderruns', 'phInserted', 'phStatsAge'].forEach(id => { setValue($(id), '—'); markClass($(id), ''); });
-  $('phoneHint').textContent = message || '请确认手机模块正在运行，并与电脑处于同一局域网。';
-  $('btnApplyLatency').disabled = true;
-  $('btnApplyLatency').title = '手机未连接';
-}
-
-const modeText = m => m === 'android' ? '系统原生' : m === 'direct' ? 'ALSA 直通' : m === 'compat_plug' ? 'ALSA 兼容' : m === 'manual' ? '手动设备' : m === 'forced' ? '强制参数' : m === 'max' ? '上限模式' : (m || '—');
-const stateText = s => s === 'RUNNING' ? 'RUNNING · 正在播放' : s === 'PREPARED' ? '就绪，等待音频' : s === 'XRUN' ? '空闲 / 已排空' : (s || '—');
-
-function renderPhone(s, syncInput = true) {
-  phoneOnline = true;
-  const panel = $('phonePanel'); panel.className = 'status-panel';
-  const run = !!s.receiver_running;
-  $('phoneHead').textContent = run ? `接收端运行中 · PID ${s.receiver_pid}` : '设备在线 · 接收端未运行';
-  setValue($('phPid'), run ? `PID ${s.receiver_pid}` : '未运行'); markClass($('phPid'), run ? 'good' : 'bad');
-  setValue($('phUsb'), s.pcm_present ? `${s.pcm_id || 'USB 音频设备'} · 卡 ${s.pcm_card}` : '未检测到'); markClass($('phUsb'), s.pcm_present ? 'good' : 'bad');
-  setValue($('phFormat'), s.pcm_format ? `${s.pcm_format} · ${s.pcm_rate} Hz · ${s.pcm_channels} 声道` : '等待音频数据'); markClass($('phFormat'), s.pcm_format ? '' : '');
-  setValue($('phMode'), `${modeText(s.output_mode)}${s.output_mode === 'android' ? '' : (s.output_device ? ' · ' + s.output_device : '')}`);
-  markClass($('phMode'), (s.output_mode === 'direct' || s.output_mode === 'android') ? 'good' : (s.output_mode === 'compat_plug' || s.output_mode === 'forced' || s.output_mode === 'max') ? 'bad' : '');
-  setValue($('phState'), stateText(s.pcm_state)); markClass($('phState'), s.pcm_state === 'RUNNING' ? 'good' : '');
-  setValue($('phLatency'), `${s.latency_ms} ms · ${s.buffer_frames} 帧`);
-  setValue($('phWake'), s.wakelock ? '已持有' : '未持有'); markClass($('phWake'), s.wakelock ? 'good' : 'bad');
-  setValue($('phErrors'), s.log_errors == null ? '—' : `${s.log_errors} 行`);
-  setValue($('phDelay'), s.delay_frames > 0 ? `${(s.delay_frames / 48).toFixed(0)} ms` : '—');
-  const hasStats = s.has_android_stats === true;
-  setValue($('phUnderruns'), hasStats ? `${s.underruns} 次` : '—');
-  markClass($('phUnderruns'), hasStats ? (s.underruns > 0 ? 'bad' : 'good') : '');
-  setValue($('phInserted'), hasStats ? `${s.inserted_frames} 帧` : '—');
-  setValue($('phStatsAge'), hasStats ? `${Math.round(s.receiver_elapsed_ms / 1000)} 秒` : '—');
-  phoneRate = s.pcm_rate > 0 ? s.pcm_rate : 48000;
-  const modeHint = s.output_mode === 'android' ? '由手机系统路由到 USB 音频，优先保证稳定。' : s.output_mode === 'direct' ? 'ALSA 原生输出，不经过格式转换。' : s.output_mode === 'compat_plug' ? '由 ALSA 自动适配设备支持的格式。' : s.output_mode === 'max' ? '按设备标称上限输出；升采样不会增加音质。' : s.output_mode === 'forced' ? '使用自定义的 ALSA 输出参数。' : '使用手动指定的输出设备。';
-  $('btnBackendAndroid').classList.toggle('primary', s.backend === 'android');
-  $('btnBackendAlsa').classList.toggle('primary', s.backend === 'alsa');
-  $('phoneHint').textContent = (run ? '' : '接收端尚未运行，正在自动重试。') + modeHint + (s.pcm_present ? '' : ' 请检查 USB 连接。');
-  if (syncInput && !dirtyLatency) { ui.latency.value = s.latency_ms; updateFrames(); }
-  if (syncInput && !dirtyForce) {
-    ui.forceDevice.value = s.output_mode === 'forced' ? (s.force_device || 'auto') : 'auto';
-    ui.forceFormat.value = s.force_format || 'auto';
-    ui.forceRate.value = s.force_rate > 0 ? s.force_rate : '';
-    ui.forceChannels.value = s.force_channels > 0 ? s.force_channels : '';
-    ui.policyMax.checked = s.policy === 'max';
-    dirtyForce = false;
+  async function api(path, options = {}) {
+    const response = await fetch(path, { cache: 'no-store', ...options });
+    let data = null;
+    try { data = await response.json(); } catch (_) { }
+    if (!response.ok || !data || data.ok === false) {
+      throw new Error((data && data.error) || ('请求失败 (' + response.status + ')'));
+    }
+    return data;
   }
-  $('btnApplyLatency').disabled = busy || !phoneOnline;
-  $('btnApplyLatency').title = '';
-}
 
-async function refreshPhone(silent = false) {
-  try {
-    const r = await api('/api/phone/status?endpoint=' + encodeURIComponent(ui.endpoint.value.trim()));
-    renderPhone(r.status, true);
-    if (!silent) setAction('状态已刷新');
-    return true;
-  } catch (e) {
-    if (!silent) toast(e.message, 'error');
-    renderOffline(e.message);
-    return false;
+  function post(path, body = '') {
+    return api(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body
+    });
   }
-}
 
-async function withBusy(label, fn) {
-  if (busy) return;
-  busy = true; setAction(label);
-  document.querySelectorAll('.btn').forEach(b => b.disabled = true);
-  try { await fn(); }
-  catch (e) { setAction('操作失败'); toast(e.message, 'error'); }
-  finally {
-    busy = false; document.querySelectorAll('.btn').forEach(b => b.disabled = false);
-    $('btnApplyLatency').disabled = !phoneOnline;
-    if (state) renderState(state, false);
+  function toast(message, bad = false) {
+    const el = $('toast');
+    if (!el) return;
+    el.textContent = message || '';
+    el.className = 'toast show' + (bad ? ' bad' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.className = 'toast'; }, bad ? 5200 : 2600);
   }
-}
 
-async function saveWindows(showToast = true) {
-  await withBusy('正在保存并应用…', async () => {
-    const body = new URLSearchParams({ destination: ui.dest.value.trim(), port: ui.port.value, captureDevice: ui.device.value, captureBufferMs: ui.captureBuffer.value, receiverLatencyMs: ui.latency.value, controlEndpoint: ui.endpoint.value.trim(), autoStart: ui.autoStart.checked ? '1' : '0' }).toString();
-    const st = await api('/api/windows/save', { method: 'POST', body });
-    dirtyWin = false; renderState(st, true);
-    setAction('已保存并应用'); if (showToast) toast('设置已应用', 'ok');
+  function numberOr(value, fallback) {
+    const n = Number(value);
+    return Number.isFinite(n) ? n : fallback;
+  }
+
+  // ---------- Log secondary window ----------
+  if (logMode) {
+    document.body.classList.add('log-mode');
+    $('appShell').hidden = true;
+    $('logShell').hidden = false;
+    document.title = '运行日志 - LAN Audio Bridge';
+
+    const refreshLogs = async () => {
+      try {
+        const data = await api('/api/logs');
+        const lines = [];
+        (data.actions || []).forEach(line => lines.push(String(line)));
+        const sender = data.sender || [];
+        if (sender.length) {
+          lines.push('──── 发送端日志 ────');
+          sender.forEach(line => lines.push(String(line)));
+        }
+        const text = lines.length ? lines.join('\n') : '暂无日志';
+        const el = $('logView');
+        const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+        if (text !== lastLogText) {
+          lastLogText = text;
+          el.textContent = text;
+          if (nearBottom || !logPaintPending) el.scrollTop = el.scrollHeight;
+        }
+        logPaintPending = true;
+        $('logAction').textContent = '自动更新';
+        $('logAction').style.color = '';
+      } catch (_) {
+        $('logAction').textContent = '服务未响应';
+        $('logAction').style.color = '#c42b1c';
+      }
+    };
+    refreshLogs();
+    setInterval(refreshLogs, 1500);
+    return;
+  }
+
+  // ---------- Main Web console ----------
+  const ui = {
+    badge: $('senderBadge'), title: $('statusTitle'), summary: $('linkSummary'), telemetry: $('telemetry'),
+    micStatus: $('micStatus'), micDevice: $('micDevice'), btnMic: $('btnMic'),
+    form: $('settingsForm'), destination: $('destination'), port: $('port'), device: $('captureDevice'),
+    buffer: $('captureBuffer'), autoStart: $('autoStart'), discoverPanel: $('discoverPanel'),
+    defaultOutput: $('defaultOutput'), btnDiscover: $('btnDiscover'), btnCable: $('btnCable'), btnLocal: $('btnLocal'),
+    btnSave: $('btnSave'), btnToggle: $('btnToggle'), btnTone: $('btnTone'), btnLogs: $('btnLogs'),
+    latencyValue: $('latencyValue'), latencyFrames: $('latencyFrames')
+  };
+  const actionButtons = [ui.btnMic, ui.btnDiscover, ui.btnCable, ui.btnLocal, ui.btnSave, ui.btnToggle, ui.btnTone];
+
+  function syncButtons() {
+    actionButtons.forEach(button => { if (button) button.disabled = busy; });
+    ui.autoStart.disabled = busy;
+  }
+
+  async function withBusy(work) {
+    if (busy) return null;
+    busy = true;
+    syncButtons();
+    try { return await work(); }
+    catch (error) { toast(error.message || String(error), true); return null; }
+    finally { busy = false; syncButtons(); }
+  }
+
+  function badge(text, cls) {
+    ui.badge.className = 'badge ' + cls;
+    ui.badge.querySelector('span').textContent = text;
+  }
+
+  function populateDevices(cfg, devices) {
+    const list = Array.isArray(devices) ? devices : [];
+    const wanted = dirty ? ui.device.value : String(cfg.captureDevice || '');
+    const key = list.join('\u0000') + '\u0001' + (dirty ? '' : wanted);
+    if (key === deviceKey) return;
+    deviceKey = key;
+    ui.device.textContent = '';
+    list.forEach(name => {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      ui.device.appendChild(option);
+    });
+    let selected = Array.from(ui.device.options).find(option => option.value === wanted);
+    if (!selected && wanted) {
+      selected = Array.from(ui.device.options).find(option => option.value.indexOf(wanted + ' (') === 0);
+    }
+    if (selected) ui.device.value = selected.value;
+  }
+
+  function renderSpeaker(phone, cfg, rt) {
+    const wire = String(cfg.wireFormat || '');
+    let title = rt.senderRunning ? '正在发送' : '已停止';
+    if (wire) title += '，' + wire.toUpperCase();
+    if (wire === 'opus' && cfg.opusBitrateKbps) title += ' ' + cfg.opusBitrateKbps + 'kbps';
+    if (cfg.captureBufferMs) title += '，采集 ' + cfg.captureBufferMs + 'ms';
+    if (numberOr(rt.endpointRate, 0) > 0) title += '，端点 ' + rt.endpointRate + ' Hz';
+    ui.title.textContent = title;
+    ui.defaultOutput.textContent = rt.defaultOutput || '未检测到默认输出';
+    ui.btnToggle.textContent = rt.senderRunning ? '停止发送' : '开始发送';
+    badge(rt.senderRunning ? '正在发送' : '已停止', rt.senderRunning ? 'running' : 'neutral');
+
+    if (!phone || !phone.ok) {
+      ui.summary.textContent = '接收端未连接';
+      ui.summary.className = 'summary warn';
+      ui.telemetry.textContent = phone ? (phone.error || '等待读取手机接收端状态。') : '等待读取手机接收端状态。';
+      ui.latencyValue.textContent = '—';
+      ui.latencyFrames.textContent = '';
+      return;
+    }
+    const backend = String(phone.active_backend || phone.backend || '');
+    const route = String(phone.preferred_route || '');
+    const rootMode = backend === 'alsa' || backend === 'root_alsa' || phone.engine_mode === 'root_alsa' || route === 'alsa';
+    const activeWire = String(phone.wire_format || '');
+    const preferredWire = String(phone.preferred_wire_format || '');
+    const expected = rootMode ? 's32' : (preferredWire || activeWire);
+    const active = phone.pcm_state === 'RUNNING';
+    const running = !!phone.receiver_running;
+    const present = !!phone.pcm_present;
+    const summary = running ? (present ? 'USB DAC 已连接' : '未检测到 USB DAC') : '接收端未运行';
+    ui.summary.textContent = summary;
+    ui.summary.className = 'summary ' + (running && present ? 'good' : 'warn');
+    const formatText = active
+      ? '编码 ' + expected.toUpperCase() + (expected === 'opus' ? ' 48 kHz' : '') + ' · 输出 ' + (phone.pcm_format || '—') + ' / ' + (phone.pcm_rate == null ? '—' : phone.pcm_rate) + ' Hz / ' + (phone.pcm_channels == null ? '—' : phone.pcm_channels) + '声道'
+      : '编码 ' + (expected ? expected.toUpperCase() : '—') + (expected === 'opus' ? ' 48 kHz' : '') + ' · 等待音频流';
+    let detail = 'PID ' + (phone.receiver_pid == null ? '—' : phone.receiver_pid) + ' · ' + (backend || '—') + ' · ' + (phone.pcm_state || '—') + '\n' + formatText;
+    const underruns = numberOr(phone.underruns, 0);
+    const errors = numberOr(phone.log_errors, 0);
+    if (underruns > 0) detail += ' · 欠载 ' + underruns;
+    if (errors > 0) detail += ' · 错误 ' + errors;
+    ui.telemetry.textContent = detail;
+    const latency = numberOr(phone.latency_ms, numberOr(phone.preferred_receiver_latency_ms, 0));
+    if (latency > 0) {
+      ui.latencyValue.textContent = latency + ' ms';
+      const frames = numberOr(phone.buffer_frames, 0);
+      ui.latencyFrames.textContent = frames > 0 ? '目标分配约 ' + frames + ' 帧' : '';
+    } else {
+      ui.latencyValue.textContent = '—';
+      ui.latencyFrames.textContent = '';
+    }
+  }
+
+  function renderMic(mic) {
+    const enabled = !!mic.enabled;
+    const stateName = String(mic.state || 'off');
+    const error = String(mic.error || '');
+    let text = '未开启';
+    let cls = '';
+    if (!enabled) {
+      text = '未开启';
+    } else if (error) {
+      text = error;
+      cls = 'bad';
+    } else if (stateName === 'receiving') {
+      text = '正在接收 · 48 kHz · 单声道';
+      cls = 'good';
+    } else if (stateName === 'connected') {
+      text = '已连接，等待音频';
+      cls = 'warn';
+    } else {
+      text = '等待手机连接';
+      cls = 'warn';
+    }
+    ui.micStatus.textContent = text;
+    ui.micStatus.className = 'mic-status ' + cls;
+    ui.btnMic.textContent = enabled ? '停止麦克风' : '开启麦克风';
+    ui.micDevice.textContent = '虚拟麦克风：' + (mic.microphone || '—');
+  }
+
+  function renderState(st, forceFill = false) {
+    state = st || {};
+    const cfg = state.config || {};
+    const rt = state.runtime || {};
+    renderSpeaker(state.phone, cfg, rt);
+    renderMic(state.mic || {});
+    populateDevices(cfg, state.devices);
+    if (forceFill || !dirty) {
+      ui.destination.value = cfg.destination || '';
+      ui.port.value = cfg.port || 4010;
+      ui.buffer.value = cfg.captureBufferMs || 20;
+      dirty = false;
+    }
+    ui.autoStart.checked = !!rt.autoStartEnabled;
+    syncButtons();
+  }
+
+  async function refreshState() {
+    if (busy) return;
+    try { renderState(await api('/api/state')); }
+    catch (error) {
+      badge('服务未响应', 'neutral');
+      if (!state) ui.telemetry.textContent = '无法连接本地服务：' + error.message;
+    }
+  }
+
+  function formBody() {
+    const ip = ui.destination.value.trim();
+    if (!ip) throw new Error('请输入手机接收端IP');
+    const udpPort = Number(ui.port.value.trim());
+    if (!Number.isInteger(udpPort) || udpPort < 1 || udpPort > 65535) throw new Error('UDP端口必须是1–65535');
+    const cfg = (state && state.config) || {};
+    return new URLSearchParams({
+      destination: ip,
+      port: String(udpPort),
+      captureDevice: ui.device.value || '',
+      captureBufferMs: ui.buffer.value.trim(),
+      receiverLatencyMs: String(cfg.receiverLatencyMs == null ? 500 : cfg.receiverLatencyMs),
+      controlEndpoint: ip + ':4011',
+      autoStart: ui.autoStart.checked ? '1' : '0',
+      wireFormat: cfg.wireFormat || 'opus'
+    }).toString();
+  }
+
+  async function saveAndApply(successText) {
+    const result = await post('/api/windows/save', formBody());
+    dirty = false;
+    deviceKey = '';
+    if (result && result.runtime) renderState(result, true);
+    else renderState(await api('/api/state'), false);
+    toast(successText || '配置已应用');
+  }
+
+  function showDiscover(items, message) {
+    const panel = ui.discoverPanel;
+    panel.textContent = '';
+    panel.hidden = false;
+    if (!items.length) {
+      const p = document.createElement('p');
+      p.className = 'discover-empty';
+      p.textContent = message || '未发现接收端';
+      panel.appendChild(p);
+      return;
+    }
+    items.forEach(item => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'discover-item';
+      const title = document.createElement('b');
+      title.textContent = item.name + (item.ip ? ' · ' + item.ip : '');
+      const detail = document.createElement('span');
+      detail.textContent = item.detail || item.endpoint || '';
+      button.appendChild(title);
+      button.appendChild(detail);
+      button.addEventListener('click', () => {
+        withBusy(async () => {
+          const result = await post('/api/discover/select', new URLSearchParams({ endpoint: item.endpoint || item.ip }).toString());
+          dirty = false;
+          deviceKey = '';
+          renderState(result, true);
+          panel.hidden = true;
+          toast('已切换到 ' + item.endpoint);
+        });
+      });
+      panel.appendChild(button);
+    });
+  }
+
+  ui.form.addEventListener('input', event => {
+    if (event.target !== ui.autoStart) dirty = true;
   });
-}
+  ui.form.addEventListener('submit', event => event.preventDefault());
 
-async function discover(showToast = true) {
-  await withBusy('正在发送局域网发现广播…', async () => {
-    const r = await api('/api/discover', { method: 'POST' });
-    if (!r.discovered) { renderOffline(r.message); if (showToast) toast(r.message, 'error'); return; }
-    ui.dest.value = r.phoneIp; ui.endpoint.value = r.controlEndpoint; dirtyWin = true;
-    await refreshState(true);
-    const ok = await refreshPhone(true);
-    setAction('发现 ' + r.controlEndpoint);
-    if (showToast) toast(ok ? '已发现设备：' + r.phoneIp : r.message, ok ? 'ok' : '');
+  ui.autoStart.addEventListener('change', () => {
+    if (busy) return;
+    const wanted = ui.autoStart.checked;
+    withBusy(async () => {
+      const result = await post('/api/windows/autostart', 'enabled=' + (wanted ? '1' : '0'));
+      renderState(result, false);
+      toast(wanted ? '开机自启已开启' : '开机自启已关闭');
+    }).then(() => {
+      if (!busy && state && state.runtime) ui.autoStart.checked = !!state.runtime.autoStartEnabled;
+    });
   });
-}
 
-async function applyLatency() {
-  const ms = Number(ui.latency.value);
-  if (!Number.isFinite(ms) || ms < 100 || ms > 3000) { toast('请输入 100–3000 ms', 'error'); return; }
-  await withBusy('正在应用缓冲设置…', async () => {
-    const r = await api('/api/phone/latency', { method: 'POST', body: new URLSearchParams({ endpoint: ui.endpoint.value.trim(), latencyMs: ms }).toString() });
-    dirtyLatency = false; renderPhone(r.status, true);
-    setAction('接收缓冲已设为 ' + ms + ' ms'); toast('已应用：' + ms + ' ms', 'ok');
+  ui.btnMic.addEventListener('click', () => {
+    withBusy(async () => {
+      const enabled = !!(state && state.mic && state.mic.enabled);
+      const result = await post(enabled ? '/api/mic/stop' : '/api/mic/start');
+      renderState(result, false);
+      if (!enabled && result.mic && result.mic.error) toast(result.mic.error, true);
+      else toast(enabled ? '手机麦克风已停止' : '手机麦克风已开启');
+    });
   });
-}
 
-async function toggleWindowsHigh() {
-  const enable = !(state && state.runtime && state.runtime.windowsHighRate);
-  await withBusy(enable ? '正在请求管理员权限并匹配输出格式…' : '正在请求管理员权限并恢复 48 kHz…', async () => {
-    const st = await api('/api/windows/high-rate', { method: 'POST', body: new URLSearchParams({ endpoint: ui.endpoint.value.trim(), enabled: enable ? '1' : '0' }).toString() });
-    state = st; renderState(st, false); if (st.phone) renderPhone(st.phone, true);
-    setAction(st.message || (enable ? '高规格匹配已启用' : '已恢复 48 kHz'));
-    toast(st.message || '操作完成', 'ok');
+  ui.btnSave.addEventListener('click', () => {
+    withBusy(async () => {
+      try { await saveAndApply('配置已应用'); }
+      catch (error) { toast(error.message, true); }
+    });
   });
-}
 
-async function selectBackend(backend) {
-  await withBusy(backend === 'android' ? '正在切换到系统原生输出…' : '正在切换到 ALSA 直通…', async () => {
-    const body = new URLSearchParams({ endpoint: ui.endpoint.value.trim(), device: ui.forceDevice.value.trim() || 'auto', format: ui.forceFormat.value, rate: ui.forceRate.value.trim() || 'auto', channels: ui.forceChannels.value.trim() || 'auto', policy: ui.policyMax.checked ? 'max' : 'source', backend }).toString();
-    const r = await api('/api/phone/output', { method: 'POST', body });
-    dirtyForce = false; renderPhone(r.status, true); setAction('输出后端：' + modeText(r.status.output_mode)); toast('已切换：' + modeText(r.status.output_mode), 'ok');
+  ui.btnToggle.addEventListener('click', () => {
+    withBusy(async () => {
+      try {
+        const running = !!(state && state.runtime && state.runtime.senderRunning);
+        if (running) {
+          await post('/api/sender/stop');
+          renderState(await api('/api/state'), false);
+          toast('已停止发送');
+        } else if (state && state.mic && state.mic.enabled) {
+          toast('请先停止手机麦克风，再开始发送Windows音频。', true);
+        } else {
+          await saveAndApply('已开始发送');
+        }
+      } catch (error) { toast(error.message, true); }
+    });
   });
-}
 
-async function applyOutput(resetAuto = false) {
-  if (resetAuto) { ui.forceDevice.value = 'auto'; ui.forceFormat.value = 'auto'; ui.forceRate.value = ''; ui.forceChannels.value = ''; ui.policyMax.checked = false; }
-  const rate = ui.forceRate.value.trim() || 'auto', channels = ui.forceChannels.value.trim() || 'auto';
-  await withBusy('正在写入强制输出参数并重启接收端…', async () => {
-    const body = new URLSearchParams({ endpoint: ui.endpoint.value.trim(), device: ui.forceDevice.value.trim() || 'auto', format: ui.forceFormat.value, rate, channels, policy: ui.policyMax.checked ? 'max' : 'source' }).toString();
-    const r = await api('/api/phone/output', { method: 'POST', body });
-    dirtyForce = false; renderPhone(r.status, true);
-    setAction('输出参数已应用：' + modeText(r.status.output_mode));
-    toast('输出参数已应用：' + modeText(r.status.output_mode), 'ok');
+  ui.btnTone.addEventListener('click', () => {
+    withBusy(async () => {
+      try {
+        await post('/api/test-tone');
+        toast('正在通过 Windows 默认输出播放测试音');
+        ui.btnTone.textContent = '播放中…';
+        setTimeout(() => { ui.btnTone.textContent = '播放测试音'; }, 8000);
+      } catch (error) { toast(error.message, true); }
+    });
   });
-}
 
-async function switchOutput(mode) {
-  await withBusy(mode === 'cable' ? '正在切换到虚拟声卡并开始发送…' : '正在恢复本机扬声器…', async () => {
-    const st = await api('/api/output/switch', { method: 'POST', body: 'mode=' + mode });
-    renderState(st, false); setAction(mode === 'cable' ? '默认输出已切到虚拟声卡' : '已恢复本机扬声器'); toast(mode === 'cable' ? '已切到虚拟声卡' : '已恢复本机扬声器', 'ok');
+  ui.btnCable.addEventListener('click', () => {
+    withBusy(async () => {
+      try {
+        const result = await post('/api/output/switch', new URLSearchParams({ mode: 'cable' }).toString());
+        renderState(result, false);
+        toast('Windows 默认输出已切到虚拟声卡');
+      } catch (error) { toast(error.message, true); }
+    });
   });
-}
 
-function playTone() {
-  withBusy('正在播放 8 秒测试音…', async () => {
-    await api('/api/test-tone', { method: 'POST', body: '' });
-    toast('正在通过 Windows 默认输出播放测试音', 'ok');
-    clearTimeout(toneTimer); let left = 8; $('toneLabel').textContent = `播放中 ${left}…`;
-    toneTimer = setInterval(() => { left--; if (left <= 0) { clearInterval(toneTimer); $('toneTimer'); $('toneLabel').textContent = '播放测试音'; } else $('toneLabel').textContent = `播放中 ${left}…`; }, 1000);
+  ui.btnLocal.addEventListener('click', () => {
+    withBusy(async () => {
+      try {
+        const result = await post('/api/output/switch', new URLSearchParams({ mode: 'realtek' }).toString());
+        renderState(result, false);
+        toast('已停止发送并恢复本机扬声器');
+      } catch (error) { toast(error.message, true); }
+    });
   });
-}
 
-document.querySelectorAll('#winForm input, #winForm select').forEach(el => {
-  el.addEventListener('input', () => { dirtyWin = true; });
-  el.addEventListener('change', () => { dirtyWin = true; });
-});
-ui.endpoint.addEventListener('input', () => { dirtyWin = true; });
-ui.latency.addEventListener('input', () => { dirtyLatency = true; updateFrames(); });
-[ui.forceDevice, ui.forceRate, ui.forceChannels].forEach(el => el.addEventListener('input', () => { dirtyForce = true; }));
-ui.forceFormat.addEventListener('change', () => { dirtyForce = true; });
-ui.policyMax.addEventListener('change', () => { dirtyForce = true; });
-document.querySelectorAll('.preset').forEach(b => b.addEventListener('click', () => { ui.latency.value = b.dataset.ms; dirtyLatency = true; updateFrames(); }));
-$('btnSave').addEventListener('click', () => saveWindows(true));
-$('btnToggle').addEventListener('click', async () => {
-  if (!state) return;
-  if (state.runtime.senderRunning) await withBusy('正在停止发送端…', async () => { const st = await api('/api/sender/stop', { method: 'POST', body: '' }); renderState(st, false); setAction('发送端已停止'); toast('发送端已停止', 'ok'); });
-  else await saveWindows(true);
-});
-$('btnTone').addEventListener('click', playTone);
-$('btnCable').addEventListener('click', () => switchOutput('cable'));
-$('btnLocal').addEventListener('click', () => switchOutput('realtek'));
-$('btnDiscover').addEventListener('click', () => discover(true));
-$('btnRefresh').addEventListener('click', () => withBusy('正在读取设备状态…', async () => { const ok = await refreshPhone(false); if (ok) { toast('状态已刷新', 'ok'); setAction('状态已刷新'); } else throw new Error('无法连接设备'); }));
-$('btnApplyLatency').addEventListener('click', applyLatency);
-$('btnApplyForce').addEventListener('click', () => applyOutput(false));
-$('btnAutoForce').addEventListener('click', () => applyOutput(true));
-$('btnWinHigh').addEventListener('click', toggleWindowsHigh);
-$('btnBackendAndroid').addEventListener('click', () => selectBackend('android'));
-$('btnBackendAlsa').addEventListener('click', () => selectBackend('alsa'));
-$('btnApplyLatency').disabled = true;
+  ui.btnDiscover.addEventListener('click', () => {
+    withBusy(async () => {
+      try {
+        ui.discoverPanel.hidden = false;
+        ui.discoverPanel.textContent = '正在搜索局域网接收端…';
+        const result = await post('/api/discover/list');
+        showDiscover(Array.isArray(result.devices) ? result.devices : [], result.message);
+      } catch (error) { toast(error.message, true); }
+    });
+  });
 
-(async function init() {
-  await refreshState(true);
-  if (state && state.phone) renderPhone(state.phone, true);
-  const ok = await refreshPhone(true);
-  if (!ok) await discover(false);
-  setInterval(() => refreshState(false), 4000);
-  setInterval(async () => { if (!busy && phoneOnline) { try { const r = await api('/api/phone/status?endpoint=' + encodeURIComponent(ui.endpoint.value.trim())); renderPhone(r.status, !dirtyLatency); } catch (e) { renderOffline(e.message); } } }, 2200);
-  setInterval(() => refreshState(false), 1000);
+  ui.btnLogs.addEventListener('click', () => {
+    if (logWindow && !logWindow.closed) {
+      logWindow.focus();
+      return;
+    }
+    logWindow = window.open('?view=logs', 'lan-audio-logs', 'popup=yes,width=880,height=650,resizable=yes,scrollbars=yes');
+    if (!logWindow) toast('浏览器阻止了日志窗口，请允许此站点的弹出窗口。', true);
+  });
+
+  renderState({ config: {}, runtime: {}, mic: {} }, true);
+  refreshState();
+  setInterval(refreshState, 1800);
 })();
