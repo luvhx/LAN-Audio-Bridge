@@ -1,24 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="*"
-           Name="LAN Audio Bridge"
+           Name="$(var.ProductName)"
            Language="2052"
            Codepage="936"
            Version="1.0.0"
            Manufacturer="LAN Audio Bridge"
-           UpgradeCode="{95C0F811-5A6A-5560-BAD2-E28FA763D13B}">
+           UpgradeCode="$(var.UpgradeCode)">
     <Package InstallerVersion="500"
              Compressed="yes"
              InstallScope="perUser"
              InstallPrivileges="limited"
-             Platform="x64"
-             Description="LAN Audio Bridge - local web console, tray service, and audio sender"
-             Comments="Per-user Windows Installer package for LAN Audio Bridge." />
+             Platform="$(var.Platform)"
+             Description="$(var.ProductName) - local web console, tray service, and audio sender"
+             Comments="Per-user Windows Installer package for $(var.ProductName)." />
     <MediaTemplate EmbedCab="yes" />
 
     <Icon Id="AppIcon" SourceFile="$(var.SourceDir)\app\app.ico" />
     <Property Id="ARPPRODUCTICON" Value="AppIcon" />
-    <Property Id="ARPCOMMENTS" Value="LAN Audio Bridge - Windows to Android audio bridge, phone microphone, local web console" />
+    <Property Id="ARPCOMMENTS" Value="$(var.ProductName) - Windows to Android audio bridge, phone microphone, local web console" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/luvhx/LAN-Audio-Bridge" />
     <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
     <UIRef Id="WixUI_InstallDir" />

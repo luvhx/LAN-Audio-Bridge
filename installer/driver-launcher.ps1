@@ -38,8 +38,8 @@ if ($installed) {
     exit 0
 }
 
-$zipPath = Join-Path $PSScriptRoot 'drivers\VBCABLE_Driver_Pack43.zip'
-$expectedHash = '66FD0A4D9F4896FF41632B7E3D53892C085C4561F53E8AE8D0F0BC10EEDD1CDD'
+$zipPath = Join-Path $PSScriptRoot 'drivers\VBCABLE_Driver_Pack46.zip'
+$expectedHash = 'BC44E8974191A5A2427D6C979E2DAB08DBB09925F3F435DFA2F0BA3E45B6EB90'
 
 try {
     if (-not (Test-Path -LiteralPath $zipPath -PathType Leaf)) {

@@ -14,9 +14,12 @@
 | 文件 | 用途 |
 |---|---|
 | `LAN-Audio-Receiver-APK-v1.0.0.apk` | Android 接收端与手机麦克风，内置可选 root ALSA helper |
-| `LAN-Audio-Bridge-Web-v1.0.0.zip` | Windows 便携包，解压后运行 `app/LanAudioBridge.exe` |
-| `LAN-Audio-Bridge-Setup-v1.0.0.msi` | Windows 主程序原生 MSI：按用户安装、创建开始菜单和桌面快捷方式，由 Windows Installer 管理升级与卸载 |
-| `LAN-Audio-VBCable-Driver-v1.0.0.msi` | 虚拟声卡驱动启动器 MSI：检测 CABLE 设备；缺失时调用未修改的原厂安装程序 |
+| `LAN-Audio-Bridge-Web-v1.0.0-x64.zip` | Windows x64 便携包，解压后运行 `app/LanAudioBridge.exe` |
+| `LAN-Audio-Bridge-Web-v1.0.0-arm64.zip` | Windows ARM64 便携包，使用 AnyCPU 托管程序集，在 ARM64 上由 .NET 运行时执行 |
+| `LAN-Audio-Bridge-Setup-v1.0.0-x64.msi` | Windows x64 主程序原生 MSI：按用户安装、创建开始菜单和桌面快捷方式，由 Windows Installer 管理升级与卸载 |
+| `LAN-Audio-Bridge-Setup-v1.0.0-arm64.msi` | Windows ARM64 主程序原生 MSI：相同功能与安装生命周期，供 Windows 11 ARM64 使用 |
+| `LAN-Audio-VBCable-Driver-v1.0.0-x64.msi` | x64 虚拟声卡驱动启动器 MSI：检测 CABLE 设备；缺失时调用未修改的原厂安装程序 |
+| `LAN-Audio-VBCable-Driver-v1.0.0-arm64.msi` | ARM64 驱动启动器 MSI：原样携带支持 Arm64 的官方 VB-CABLE Pack46，由原厂安装程序选择驱动 |
 
 最新文件见 [GitHub Releases](https://github.com/luvhx/LAN-Audio-Bridge/releases/tag/v1.0.0)。
 
@@ -43,7 +46,7 @@
 - **环境**：Windows x64、Android 8.0+、VB-Audio Virtual Cable；Android 麦克风需要 `RECORD_AUDIO` 权限。
 - **参数**：接收缓冲默认 200 ms（50/100 ms 为实验性低延迟档）；root ALSA 默认 `S32_LE / 48000 Hz`，其他格式与采样率以 DAC 实际支持为准。编码、缓冲、主题等更多选项见应用内“参数 / 设置”页和 Windows Web 控制台。
 - **默认端口**：音频 UDP/TCP `4010/4013`，手机控制 `4011`，发现 `4012`，手机麦克风 TCP `4014`。
-- **虚拟声卡驱动**：便携包与驱动启动器 MSI 携带原作者未修改的 `VBCABLE_Driver_Pack43.zip`（来源 `www.vb-cable.com`，donationware）。运行 `LAN-Audio-VBCable-Driver-v1.0.0.msi` 后可从开始菜单打开 **VB-Cable 驱动安装**；若未检测到 CABLE，会以管理员权限启动原版 `VBCABLE_Setup_x64.exe`，由原厂安装程序完成驱动安装，可能需要重启。驱动启动器的界面和安装管理使用原生 MSI，但驱动本身未被重打包或静默安装。
+- **虚拟声卡驱动**：便携包与驱动启动器 MSI 携带原作者未修改的官方 `VBCABLE_Driver_Pack46.zip`（来源 `www.vb-cable.com`，donationware；官方包支持 x86/x64/Arm64）。运行对应架构的驱动启动器 MSI 后可从开始菜单打开 **VB-Cable 驱动安装**；若未检测到 CABLE，会以管理员权限启动原版 `VBCABLE_Setup_x64.exe`，由原厂安装程序完成驱动安装，可能需要重启。驱动启动器的界面和安装管理使用原生 MSI，但驱动本身未被重打包或静默安装。
 - **兼容性**：APK 与旧 root 模块接口和端口相同，不能同时运行；使用 APK 前请停用旧模块。WASAPI 共享捕获不是独占/bit-perfect 输出，高位深和理论采样率不保证最终 DAC/HAL 原生支持。
 - **安全**：项目使用自建开发签名；网络流未加密，仅用于可信家庭局域网，不应直接暴露到公网。
 

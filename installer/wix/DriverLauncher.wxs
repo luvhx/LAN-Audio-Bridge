@@ -1,24 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
   <Product Id="*"
-           Name="LAN Audio Bridge - VB-Cable Driver Launcher"
+           Name="$(var.ProductName)"
            Language="2052"
            Codepage="936"
            Version="1.0.0"
            Manufacturer="LAN Audio Bridge"
-           UpgradeCode="{1DE5D890-72CC-5D2F-AC6C-4E9C935D78F1}">
+           UpgradeCode="$(var.UpgradeCode)">
     <Package InstallerVersion="500"
              Compressed="yes"
              InstallScope="perUser"
              InstallPrivileges="limited"
-             Platform="x64"
+             Platform="$(var.Platform)"
              Description="Native MSI launcher for the unmodified VB-Cable vendor setup"
              Comments="MSI-based driver setup front-end. The original vendor executable performs the actual driver installation." />
     <MediaTemplate EmbedCab="yes" />
 
     <Icon Id="DriverIcon" SourceFile="$(var.SourceDir)\app\app.ico" />
     <Property Id="ARPPRODUCTICON" Value="DriverIcon" />
-    <Property Id="ARPCOMMENTS" Value="MSI launcher for the original unmodified VB-Cable for Windows setup" />
+    <Property Id="ARPCOMMENTS" Value="$(var.ProductName) - MSI launcher for the original unmodified VB-Cable for Windows setup" />
     <Property Id="ARPURLINFOABOUT" Value="https://vb-audio.com/Cable/" />
     <UIRef Id="WixUI_Minimal" />
 
@@ -31,7 +31,7 @@
           <Directory Id="DRIVERFOLDER" Name="LAN Audio Driver">
             <Directory Id="DRIVERARCHIVEFOLDER" Name="drivers">
               <Component Id="VBCableArchive" Guid="{A39F1163-8F85-56A6-AE8B-D78DCEF717C4}">
-                <File Id="VBCableOriginalArchive" Source="$(var.DriverZip)" Name="VBCABLE_Driver_Pack43.zip" DefaultVersion="1.0.0.0" />
+                <File Id="VBCableOriginalArchive" Source="$(var.DriverZip)" Name="VBCABLE_Driver_Pack46.zip" DefaultVersion="1.0.0.0" />
                 <RemoveFolder Id="RemoveDriverArchiveFolder" On="uninstall" />
                 <RegistryValue Root="HKCU" Key="Software\LAN Audio Bridge\VBCable Launcher\Components" Name="Archive"
                                Type="integer" Value="1" KeyPath="yes" />

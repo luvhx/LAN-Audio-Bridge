@@ -21,8 +21,9 @@ release ZIPs also contain or depend on the following third-party components:
   dynamically by the receiver; up-to-date library sources are available from
   https://www.alsa-project.org/ and the Alpine Linux package archive.
 - **VB-Audio Virtual Cable** — Copyright Vincent Burel / VB-Audio. The original,
-  unmodified `VBCABLE_Driver_Pack43.zip` is redistributed as-is with the portable
-  package and the optional MSI driver launcher. VB-CABLE is donationware; its `readme.txt`
+  unmodified `VBCABLE_Driver_Pack46.zip` (the vendor package adds Arm64 driver
+  support) is redistributed as-is with the portable packages and the optional
+  MSI driver launcher. VB-CABLE is donationware; its `readme.txt`
   permits copying/diffusing the package as-is, but not integrating it into
   another software installation procedure without author agreement. The main
   application MSI does not contain or install the driver; the separate driver
