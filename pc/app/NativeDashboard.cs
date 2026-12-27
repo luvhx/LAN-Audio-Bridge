@@ -40,13 +40,11 @@ namespace LanAudioBridge
         private Button TransportStable, TransportLow, TransportHiFi;
         private TextBlock TransportPresetText;
         private Button TabConsole, TabAdvanced, TabLogs;
-        private Button CardSender, CardPhone;
         private TextBox CaptureBufferBox, DestBox, EndpointBox, ForceChannels, ForceDevice, ForceRate, LatencyBox, LogView, PortBox;
         private ComboBox DeviceCombo, ForceFormat;
         private CheckBox AutoStartCheck, PolicyMax;
         private StackPanel AdvancedPanel;
         private Grid Page;
-        private StackPanel CardSwitchPanel;
         private string narrowCard = "sender";
         private Grid LogsPage;
         private Border AdvancedPage;
@@ -197,8 +195,6 @@ namespace LanAudioBridge
             TabConsole.Click += delegate { ShowPage("console"); };
             TabAdvanced.Click += delegate { ShowPage("advanced"); };
             TabLogs.Click += delegate { ShowPage("logs"); };
-            CardSender.Click += delegate { narrowCard = "sender"; ApplyResponsive(ActualWidth); };
-            CardPhone.Click += delegate { narrowCard = "phone"; ApplyResponsive(ActualWidth); };
             foreach (Button b in presets) b.Click += delegate(object s, RoutedEventArgs e)
             {
                 LatencyBox.Text = Convert.ToString(((Button)s).Tag);
@@ -223,7 +219,6 @@ namespace LanAudioBridge
             TabConsole.Style = (Style)FindResource(page == "console" ? "NavTabActive" : "NavTab");
             TabAdvanced.Style = (Style)FindResource(page == "advanced" ? "NavTabActive" : "NavTab");
             TabLogs.Style = (Style)FindResource(page == "logs" ? "NavTabActive" : "NavTab");
-            CardSwitchPanel.Visibility = Visibility.Collapsed;
             if (page == "logs") Dispatcher.BeginInvoke(new Action(delegate { LogView.ScrollToEnd(); }));
         }
 
@@ -854,7 +849,6 @@ namespace LanAudioBridge
                 PhoneCard.Margin = new Thickness(0);
                 SenderCard.Visibility = Visibility.Visible;
                 PhoneCard.Visibility = Visibility.Visible;
-                CardSwitchPanel.Visibility = Visibility.Collapsed;
                 StatusGrid.Columns = 3;
                 Page.Margin = new Thickness(28, 10, 28, 12);
             }
@@ -869,9 +863,6 @@ namespace LanAudioBridge
                 bool phone = narrowCard == "phone";
                 SenderCard.Visibility = phone ? Visibility.Collapsed : Visibility.Visible;
                 PhoneCard.Visibility = phone ? Visibility.Visible : Visibility.Collapsed;
-                CardSwitchPanel.Visibility = Visibility.Visible;
-                CardSender.Style = (Style)FindResource(phone ? "NavTab" : "NavTabActive");
-                CardPhone.Style = (Style)FindResource(phone ? "NavTabActive" : "NavTab");
                 StatusGrid.Columns = width < 680 ? 2 : 4;
                 double edge = width < 940 ? 16 : 22;
                 Page.Margin = new Thickness(edge, 10, edge, 12);
@@ -935,7 +926,6 @@ namespace LanAudioBridge
         <Button x:Name='TabConsole' Style='{StaticResource NavTabActive}' Margin='0,0,0,4'><StackPanel Orientation='Horizontal'><TextBlock Text='&#xE80F;' FontFamily='Segoe Fluent Icons' FontSize='16' Margin='0,0,12,0'/><TextBlock Text='状态与发送'/></StackPanel></Button>
         <Button x:Name='TabAdvanced' Content='高级设置' Style='{StaticResource NavTab}' Margin='0,0,0,4' Visibility='Collapsed'/>
         <Button x:Name='TabLogs' Style='{StaticResource NavTab}' Margin='0,0,0,4'><StackPanel Orientation='Horizontal'><TextBlock Text='&#xE8A5;' FontFamily='Segoe Fluent Icons' FontSize='16' Margin='0,0,12,0'/><TextBlock Text='运行日志'/></StackPanel></Button>
-        <StackPanel x:Name='CardSwitchPanel' Orientation='Horizontal' Visibility='Collapsed'><Border Width='1' Height='18' Background='#E5E5E5' Margin='14,0,10,0'/><Button x:Name='CardSender' Content='发送端' Style='{StaticResource NavTabActive}' Height='30' Margin='0,0,4,0'/><Button x:Name='CardPhone' Content='手机接收端' Style='{StaticResource NavTab}' Height='30'/></StackPanel>
       </StackPanel>
           </Grid></Border>
     <Grid Grid.Column='1'>
