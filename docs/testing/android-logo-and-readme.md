@@ -1,5 +1,7 @@
 # Android品牌Logo与README精简
 
+> 后续调整：按用户要求，首页标题左侧的App内Logo已移除，顶部文字改为“接收”；声音波形自适应启动图标继续保留。最终状态见`android-receive-header.md`。
+
 日期：2026-12-27 13:26–13:40。
 
 ## 品牌Logo

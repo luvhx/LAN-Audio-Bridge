@@ -32,7 +32,6 @@ import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Spinner;
@@ -217,7 +216,7 @@ public final class MainActivity extends Activity {
     }
 
     private void buildHomePage(LinearLayout page) {
-        brandHeader(page, "LAN Audio");
+        heroHeader(page, "", "接收", "");
         LinearLayout statusCard = new LinearLayout(this);
         statusCard.setOrientation(LinearLayout.VERTICAL);
         statusCard.setPadding(dp(20), dp(18), dp(20), dp(18));
@@ -530,23 +529,6 @@ public final class MainActivity extends Activity {
     private void heroHeader(LinearLayout parent, String eyebrow, String title, String subtitle) {
         add(parent, text(title, 34, TEXT, Typeface.NORMAL), 0, 0, 0, subtitle.length() > 0 ? 0 : 12);
         if (subtitle.length() > 0) add(parent, text(subtitle, 14, MUTED, Typeface.NORMAL), 0, 8, 0, 12);
-    }
-    private void brandHeader(LinearLayout parent, String title) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        int logoId = getResources().getIdentifier("brand_logo", "drawable", getPackageName());
-        if (logoId != 0) {
-            ImageView logo = new ImageView(this);
-            logo.setImageResource(logoId);
-            logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            logo.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            LinearLayout.LayoutParams logoLp = new LinearLayout.LayoutParams(dp(46), dp(46));
-            logoLp.setMargins(0, 0, dp(12), 0);
-            row.addView(logo, logoLp);
-        }
-        row.addView(text(title, 34, TEXT, Typeface.NORMAL), new LinearLayout.LayoutParams(-2, -2));
-        add(parent, row, 0, 0, 0, 12);
     }
     private void section(LinearLayout parent, String title, String subtitle) {
         add(parent, text(title, 18, TEXT, Typeface.BOLD), 0, 22, 0, subtitle.length() > 0 ? 0 : 6);
