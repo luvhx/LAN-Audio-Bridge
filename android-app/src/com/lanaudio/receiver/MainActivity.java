@@ -6,6 +6,7 @@ import android.Manifest;
 import android.animation.ValueAnimator;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
@@ -23,10 +24,6 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.text.SpannableStringBuilder;
-import android.text.Spanned;
-import android.text.style.RelativeSizeSpan;
-import android.text.style.ReplacementSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
@@ -72,9 +69,8 @@ public final class MainActivity extends Activity {
     private TextView paramSummary, codecPrompt;
     private ScrollView[] pages;
     private LinearLayout[] pageRoots;
-    private Button[] navButtons;
     private Button[] appearanceButtons;
-    private MicNavSpan micNavIcon;
+    private NavItemView[] navItems;
     private FrameLayout navShell;
     private View glassSheen;
     private View navIndicator, glassBlobA, glassBlobB;
@@ -452,32 +448,15 @@ public final class MainActivity extends Activity {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(dp(6), dp(6), dp(6), dp(6));
         navShell.addView(row, new FrameLayout.LayoutParams(-1, -1));
-        navButtons = new Button[4];
-        micNavIcon = new MicNavSpan(dp(25), TEXT);
-        String[] icons = new String[]{"⌂", "", "☰︎", "⚙︎"};
+        navItems = new NavItemView[4];
         String[] names = new String[]{"接收", "麦克风", "参数", "设置"};
         for (int i = 0; i < names.length; i++) {
             final int index = i;
-            SpannableStringBuilder navText = new SpannableStringBuilder();
-            if (i == 1) {
-                int start = navText.length();
-                navText.append("\u200B");
-                navText.setSpan(micNavIcon, start, navText.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            } else {
-                navText.append(icons[i]);
-                navText.setSpan(new RelativeSizeSpan(1.95f), 0, icons[i].length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            }
-            navText.append("\n").append(names[i]);
-            Button b = button("", Color.TRANSPARENT, MUTED);
-            b.setText(navText);
-            b.setTextSize(12.5f);
-            b.setLineSpacing(dp(2), 1.0f);
-            b.setPadding(0, 0, 0, 0);
-            b.setContentDescription(names[i]);
-            row.addView(b, new LinearLayout.LayoutParams(0, -1, 1f));
-            navButtons[i] = b;
-            b.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showPage(index, true); } });
-            b.setOnTouchListener(new View.OnTouchListener() {
+            NavItemView item = new NavItemView(this, i, names[i]);
+            row.addView(item, new LinearLayout.LayoutParams(0, -1, 1f));
+            navItems[i] = item;
+            item.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { showPage(index, true); } });
+            item.setOnTouchListener(new View.OnTouchListener() {
                 @Override public boolean onTouch(View v, android.view.MotionEvent event) {
                     int action = event.getActionMasked();
                     if (action == android.view.MotionEvent.ACTION_DOWN) {
@@ -525,7 +504,7 @@ public final class MainActivity extends Activity {
     }
 
     private void applyNavStyle(boolean startAnim) {
-        if (navShell == null || navButtons == null) return;
+        if (navShell == null || navItems == null) return;
         GradientDrawable shell = new GradientDrawable();
         shell.setShape(GradientDrawable.RECTANGLE);
         shell.setCornerRadius(dp(35));
@@ -537,15 +516,7 @@ public final class MainActivity extends Activity {
         capsule.setCornerRadius(dp(29));
         capsule.setColor(NAV_ACTIVE_BG);
         navIndicator.setBackground(capsule);
-        for (int i = 0; i < navButtons.length; i++) {
-            Button b = navButtons[i];
-            boolean selected = i == currentPage;
-            b.setTextColor(selected ? ACCENT : TEXT);
-            b.setTypeface(Typeface.create("sans-serif", selected ? Typeface.BOLD : Typeface.NORMAL));
-            if (i == 1 && micNavIcon != null) micNavIcon.setIconColor(selected ? ACCENT : TEXT);
-            GradientDrawable transparent = new GradientDrawable(); transparent.setColor(Color.TRANSPARENT);
-            b.setBackground(transparent);
-        }
+        for (int i = 0; i < navItems.length; i++) navItems[i].setNavState(i == currentPage);
         positionIndicator(startAnim);
     }
     private boolean appFlag(String key, boolean fallback) { return getSharedPreferences(APP_PREFS, 0).getBoolean(key, fallback); }
@@ -847,49 +818,112 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onDestroy() { handler.removeCallbacks(ticker); super.onDestroy(); }
 
-    /** Monochrome line microphone matching the other tab glyphs and their tint. */
-    private static final class MicNavSpan extends ReplacementSpan {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final int size;
-        private int color;
+    /**
+     * A tab draws its icon and label itself so all four labels share one baseline.
+     * Mixing font glyphs with custom ReplacementSpan metrics made the microphone
+     * label ride about 9px higher than the others.
+     */
+    private static final class NavItemView extends View {
+        private final int index;
+        private final String label;
+        private final float density;
+        private final Paint glyphPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int color = TEXT;
+        private boolean active;
 
-        MicNavSpan(int size, int color) {
-            this.size = size;
-            this.color = color;
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeCap(Paint.Cap.ROUND);
-            paint.setStrokeJoin(Paint.Join.ROUND);
+        NavItemView(Context context, int index, String label) {
+            super(context);
+            this.index = index;
+            this.label = label;
+            density = context.getResources().getDisplayMetrics().density;
+            glyphPaint.setStyle(Paint.Style.STROKE);
+            glyphPaint.setStrokeCap(Paint.Cap.ROUND);
+            glyphPaint.setStrokeJoin(Paint.Join.ROUND);
+            labelPaint.setTextAlign(Paint.Align.CENTER);
+            labelPaint.setTextSize(12.5f * context.getResources().getDisplayMetrics().scaledDensity);
+            labelPaint.setSubpixelText(true);
+            setClickable(true);
+            setFocusable(true);
+            setContentDescription(label);
+            setBackgroundColor(Color.TRANSPARENT);
+            applyStyle();
         }
 
-        void setIconColor(int color) { this.color = color; }
+        void setNavState(boolean selected) {
+            if (active == selected) return;
+            active = selected;
+            applyStyle();
+            invalidate();
+        }
 
-        @Override public int getSize(Paint textPaint, CharSequence text, int start, int end, Paint.FontMetricsInt fm) {
-            if (fm != null) {
-                fm.ascent = -Math.round(size * 0.92f);
-                fm.top = fm.ascent;
-                fm.descent = Math.round(size * 0.12f);
-                fm.bottom = fm.descent;
+        private void applyStyle() {
+            color = active ? ACCENT : TEXT;
+            labelPaint.setColor(color);
+            labelPaint.setTypeface(Typeface.create("sans-serif", active ? Typeface.BOLD : Typeface.NORMAL));
+        }
+
+        private float dp(float value) { return value * density; }
+
+        @Override protected void onDraw(Canvas canvas) {
+            float cx = getWidth() * 0.5f;
+            float iconCy = dp(20.5f);
+            glyphPaint.setColor(color);
+            glyphPaint.setAlpha(255);
+            glyphPaint.setStrokeWidth(dp(1.95f));
+            switch (index) {
+                case 0: drawReceive(canvas, cx, iconCy); break;
+                case 1: drawMicrophone(canvas, cx, iconCy); break;
+                case 2: drawSliders(canvas, cx, iconCy); break;
+                default: drawGear(canvas, cx, iconCy); break;
             }
-            return size;
+            labelPaint.setColor(color);
+            labelPaint.setAlpha(255);
+            canvas.drawText(label, cx, dp(50f), labelPaint);
         }
 
-        @Override public void draw(Canvas canvas, CharSequence text, int start, int end, float x,
-                                   int top, int baseline, int bottom, Paint textPaint) {
-            // Keep the 25dp text-slot metrics so the label baseline stays level,
-            // but fit the visible glyph to the other tab icons (about 44x58px).
-            float w = size * 0.83f, h = size * 0.815f;
-            float left = x + (size - w) * 0.5f, topY = baseline - h * 0.94f;
-            float cx = left + w * 0.5f;
-            paint.setColor(color);
-            paint.setAlpha(255);
-            paint.setStrokeWidth(w * 0.085f);
+        /** Incoming arrow settling into a shallow tray. */
+        private void drawReceive(Canvas canvas, float cx, float cy) {
+            canvas.drawLine(cx, cy - dp(9f), cx, cy + dp(3.2f), glyphPaint);
+            canvas.drawLine(cx - dp(4.2f), cy - dp(0.9f), cx, cy + dp(3.0f), glyphPaint);
+            canvas.drawLine(cx + dp(4.2f), cy - dp(0.9f), cx, cy + dp(3.0f), glyphPaint);
+            canvas.drawLine(cx - dp(9f), cy + dp(4f), cx - dp(9f), cy + dp(9f), glyphPaint);
+            canvas.drawLine(cx - dp(9f), cy + dp(9f), cx + dp(9f), cy + dp(9f), glyphPaint);
+            canvas.drawLine(cx + dp(9f), cy + dp(9f), cx + dp(9f), cy + dp(4f), glyphPaint);
+        }
+
+        private void drawMicrophone(Canvas canvas, float cx, float cy) {
+            float w = dp(25f) * 0.83f, h = dp(25f) * 0.815f;
+            float left = cx - w * 0.5f, top = cy - h * 0.505f;
             float capW = w * 0.34f;
-            RectF capsule = new RectF(cx - capW * 0.5f, topY + h * 0.07f, cx + capW * 0.5f, topY + h * 0.60f);
-            canvas.drawRoundRect(capsule, capW * 0.5f, capW * 0.5f, paint);
-            RectF cradle = new RectF(left + w * 0.19f, topY + h * 0.29f, left + w * 0.81f, topY + h * 0.78f);
-            canvas.drawArc(cradle, 0f, 180f, false, paint);
-            canvas.drawLine(cx, cradle.bottom, cx, topY + h * 0.94f, paint);
-            canvas.drawLine(cx - w * 0.23f, topY + h * 0.94f, cx + w * 0.23f, topY + h * 0.94f, paint);
+            RectF capsule = new RectF(cx - capW * 0.5f, top + h * 0.07f, cx + capW * 0.5f, top + h * 0.60f);
+            canvas.drawRoundRect(capsule, capW * 0.5f, capW * 0.5f, glyphPaint);
+            RectF cradle = new RectF(left + w * 0.19f, top + h * 0.29f, left + w * 0.81f, top + h * 0.78f);
+            canvas.drawArc(cradle, 0f, 180f, false, glyphPaint);
+            canvas.drawLine(cx, cradle.bottom, cx, top + h * 0.94f, glyphPaint);
+            canvas.drawLine(cx - w * 0.23f, top + h * 0.94f, cx + w * 0.23f, top + h * 0.94f, glyphPaint);
+        }
+
+        private void drawSliders(Canvas canvas, float cx, float cy) {
+            float[] rows = new float[]{cy - dp(6.8f), cy, cy + dp(6.8f)};
+            float[] knobs = new float[]{cx - dp(3.2f), cx + dp(3.0f), cx - dp(0.6f)};
+            float radius = dp(2.0f), gap = dp(3.65f);
+            for (int i = 0; i < rows.length; i++) {
+                canvas.drawLine(cx - dp(8.8f), rows[i], knobs[i] - gap, rows[i], glyphPaint);
+                canvas.drawLine(knobs[i] + gap, rows[i], cx + dp(8.8f), rows[i], glyphPaint);
+                canvas.drawCircle(knobs[i], rows[i], radius, glyphPaint);
+            }
+        }
+
+        private void drawGear(Canvas canvas, float cx, float cy) {
+            canvas.drawCircle(cx, cy, dp(6.3f), glyphPaint);
+            canvas.drawCircle(cx, cy, dp(2.15f), glyphPaint);
+            for (int i = 0; i < 8; i++) {
+                double angle = Math.PI * i / 4.0;
+                float dx = (float) Math.cos(angle), dy = (float) Math.sin(angle);
+                canvas.drawLine(cx + dx * dp(6.3f), cy + dy * dp(6.3f),
+                        cx + dx * dp(9f), cy + dy * dp(9f), glyphPaint);
+            }
         }
     }
     private TextView text(String s, int sp, int color, int style) {
