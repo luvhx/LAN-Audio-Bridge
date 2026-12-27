@@ -54,6 +54,9 @@ public final class MainActivity extends Activity {
     private static int GREEN, ORANGE, WARN_BG, WARN_FG, NEUTRAL_BUTTON, NAV_BG;
     private static int SURFACE_LOW, SURFACE_HIGH;
     private static int[] ROUTE_CONTAINER, ROUTE_ON_CONTAINER, ROUTE_ACTIVE, ROUTE_ON_ACTIVE;
+    private static int HERO_ACTIVE_BG, HERO_IDLE_BG, HERO_ERROR_BG;
+    private static int SWITCH_THUMB_OFF, SWITCH_TRACK_ON, SWITCH_TRACK_OFF, NAV_ACTIVE_BG, ROUTE_ACTIVE_STROKE;
+    private static final String APPEARANCE_KEY = "appearance_mode";
     private boolean systemDark;
 
     private TextView phase, route, metrics, hint;
@@ -70,6 +73,7 @@ public final class MainActivity extends Activity {
     private ScrollView[] pages;
     private LinearLayout[] pageRoots;
     private Button[] navButtons;
+    private Button[] appearanceButtons;
     private MicNavSpan micNavIcon;
     private FrameLayout navShell;
     private View glassSheen;
@@ -84,26 +88,61 @@ public final class MainActivity extends Activity {
         @Override public void run() { render(); handler.postDelayed(this, 500); }
     };
 
-    private void applyPlatformMaterial() {
-        // Clean light card-list console for the receiver.
-        systemDark = false;
-        BG = Color.rgb(246, 246, 248); CARD = Color.WHITE;
-        TEXT = Color.rgb(20, 20, 24); MUTED = Color.rgb(119, 121, 130);
-        ACCENT = Color.rgb(25, 118, 255); BLUE_DARK = Color.rgb(20, 105, 225);
-        IDLE = Color.rgb(237, 243, 253); LINE = Color.rgb(236, 237, 241);
-        ON_ACCENT = Color.WHITE; NAV_BG = CARD; NEUTRAL_BUTTON = Color.rgb(235, 237, 241);
-        SURFACE_LOW = BG; SURFACE_HIGH = Color.rgb(240, 242, 246);
-        GREEN = Color.rgb(22, 131, 80); ORANGE = Color.rgb(180, 100, 0);
-        WARN_BG = Color.rgb(255, 238, 238); WARN_FG = Color.rgb(190, 48, 48);
-        ROUTE_CONTAINER = new int[]{CARD, CARD, CARD};
-        ROUTE_ON_CONTAINER = new int[]{TEXT, TEXT, TEXT};
-        ROUTE_ACTIVE = new int[]{Color.rgb(235, 243, 255), Color.rgb(235, 243, 255), Color.rgb(235, 243, 255)};
-        ROUTE_ON_ACTIVE = new int[]{ACCENT, ACCENT, ACCENT};
+    private String appearanceMode() {
+        String mode = getSharedPreferences(APP_PREFS, 0).getString(APPEARANCE_KEY, "system");
+        return "light".equals(mode) || "dark".equals(mode) ? mode : "system";
+    }
+
+    private boolean resolveNight(String mode) {
+        if ("dark".equals(mode)) return true;
+        if ("light".equals(mode)) return false;
+        int mask = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        return mask == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private void applyPlatformMaterial(boolean dark) {
+        systemDark = dark;
+        if (!dark) {
+            BG = Color.rgb(246, 246, 248); CARD = Color.rgb(255, 255, 255);
+            TEXT = Color.rgb(20, 20, 24); MUTED = Color.rgb(119, 121, 130);
+            ACCENT = Color.rgb(25, 118, 255); BLUE_DARK = Color.rgb(20, 105, 225);
+            IDLE = Color.rgb(237, 243, 253); LINE = Color.rgb(236, 237, 241);
+            ON_ACCENT = Color.rgb(255, 255, 255); NAV_BG = CARD; NEUTRAL_BUTTON = Color.rgb(235, 237, 241);
+            SURFACE_LOW = BG; SURFACE_HIGH = Color.rgb(240, 242, 246);
+            GREEN = Color.rgb(22, 131, 80); ORANGE = Color.rgb(180, 100, 0);
+            WARN_BG = Color.rgb(255, 238, 238); WARN_FG = Color.rgb(190, 48, 48);
+            HERO_ACTIVE_BG = Color.rgb(220, 244, 228); HERO_IDLE_BG = Color.rgb(255, 242, 216); HERO_ERROR_BG = Color.rgb(255, 232, 232);
+            SWITCH_THUMB_OFF = Color.rgb(121, 116, 126); SWITCH_TRACK_ON = Color.rgb(220, 205, 243); SWITCH_TRACK_OFF = Color.rgb(231, 224, 236);
+            NAV_ACTIVE_BG = Color.rgb(230, 232, 237); ROUTE_ACTIVE_STROKE = Color.rgb(180, 209, 249);
+            ROUTE_CONTAINER = new int[]{CARD, CARD, CARD};
+            ROUTE_ON_CONTAINER = new int[]{TEXT, TEXT, TEXT};
+            ROUTE_ACTIVE = new int[]{Color.rgb(235, 243, 255), Color.rgb(235, 243, 255), Color.rgb(235, 243, 255)};
+            ROUTE_ON_ACTIVE = new int[]{ACCENT, ACCENT, ACCENT};
+        } else {
+            BG = Color.rgb(15, 17, 22); CARD = Color.rgb(27, 30, 38);
+            TEXT = Color.rgb(235, 237, 242); MUTED = Color.rgb(167, 173, 186);
+            ACCENT = Color.rgb(76, 155, 255); BLUE_DARK = Color.rgb(145, 196, 255);
+            IDLE = Color.rgb(29, 44, 64); LINE = Color.rgb(50, 55, 67);
+            ON_ACCENT = Color.rgb(5, 21, 43); NAV_BG = CARD; NEUTRAL_BUTTON = Color.rgb(43, 48, 60);
+            SURFACE_LOW = BG; SURFACE_HIGH = Color.rgb(36, 40, 50);
+            GREEN = Color.rgb(105, 219, 146); ORANGE = Color.rgb(244, 174, 84);
+            WARN_BG = Color.rgb(69, 32, 38); WARN_FG = Color.rgb(255, 153, 153);
+            HERO_ACTIVE_BG = Color.rgb(23, 58, 44); HERO_IDLE_BG = Color.rgb(57, 43, 23); HERO_ERROR_BG = Color.rgb(74, 36, 41);
+            SWITCH_THUMB_OFF = Color.rgb(154, 160, 172); SWITCH_TRACK_ON = Color.rgb(44, 89, 153); SWITCH_TRACK_OFF = Color.rgb(57, 62, 75);
+            NAV_ACTIVE_BG = Color.rgb(42, 48, 62); ROUTE_ACTIVE_STROKE = Color.rgb(62, 106, 166);
+            ROUTE_CONTAINER = new int[]{CARD, CARD, CARD};
+            ROUTE_ON_CONTAINER = new int[]{TEXT, TEXT, TEXT};
+            ROUTE_ACTIVE = new int[]{Color.rgb(24, 48, 79), Color.rgb(24, 48, 79), Color.rgb(24, 48, 79)};
+            ROUTE_ON_ACTIVE = new int[]{Color.rgb(145, 196, 255), Color.rgb(145, 196, 255), Color.rgb(145, 196, 255)};
+        }
     }
     @Override protected void onCreate(Bundle state) {
+        systemDark = resolveNight(appearanceMode());
+        setTheme(systemDark ? android.R.style.Theme_Material_NoActionBar : android.R.style.Theme_Material_Light_NoActionBar);
         super.onCreate(state);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
-        applyPlatformMaterial();
+        applyPlatformMaterial(systemDark);
+        if (state != null) currentPage = state.getInt("currentPage", 0);
         // Drop preferences belonging to removed optional features.
         getSharedPreferences(APP_PREFS, 0).edit().remove("haptic_feedback").remove("show_diagnostics")
                 .remove("theme_mode").remove("theme_accent").remove("liquid_glass").apply();
@@ -171,7 +210,7 @@ public final class MainActivity extends Activity {
         buildParameterPage(pageRoots[2]);
         buildAppPage(pageRoots[3]);
         buildNav(host);
-        showPage(0, false);
+        showPage(currentPage, false);
 
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 4013);
@@ -185,7 +224,7 @@ public final class MainActivity extends Activity {
         LinearLayout statusCard = new LinearLayout(this);
         statusCard.setOrientation(LinearLayout.VERTICAL);
         statusCard.setPadding(dp(20), dp(18), dp(20), dp(18));
-        GradientDrawable hero = new GradientDrawable(); hero.setColor(Color.rgb(220, 244, 228)); hero.setCornerRadius(dp(24));
+        GradientDrawable hero = new GradientDrawable(); hero.setColor(HERO_ACTIVE_BG); hero.setCornerRadius(dp(24));
         statusCard.setBackground(hero);
         statusCardView = statusCard;
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(-1, -2); hlp.setMargins(0, dp(3), 0, dp(2)); page.addView(statusCard, hlp);
@@ -243,7 +282,7 @@ public final class MainActivity extends Activity {
         statusCard.setOrientation(LinearLayout.VERTICAL);
         statusCard.setPadding(dp(20), dp(18), dp(20), dp(18));
         GradientDrawable hero = new GradientDrawable();
-        hero.setColor(Color.rgb(255, 242, 216));
+        hero.setColor(HERO_IDLE_BG);
         hero.setCornerRadius(dp(24));
         statusCard.setBackground(hero);
         micStatusCardView = statusCard;
@@ -316,6 +355,14 @@ public final class MainActivity extends Activity {
     private void buildAppPage(LinearLayout page) {
         heroHeader(page, "", "设置", "");
 
+        LinearLayout appearance = card(page);
+        appearance.addView(text("外观", 17, TEXT, Typeface.BOLD));
+        add(appearance, text("主题", 13, MUTED, Typeface.BOLD), 0, 8, 0, 6);
+        appearanceButtons = addChoices(appearance, new String[]{"跟随系统", "浅色", "深色"}, new String[]{"system", "light", "dark"}, new View.OnClickListener() {
+            @Override public void onClick(View v) { chooseAppearance((String) v.getTag()); }
+        });
+        markChoice(appearanceButtons, appearanceMode());
+
         LinearLayout behavior = card(page);
         behavior.addView(text("接收行为", 17, TEXT, Typeface.BOLD));
         autoStartSwitch = addSwitchRow(behavior, "打开界面时自动启动接收", "", "app_auto_start", true, null);
@@ -340,6 +387,11 @@ public final class MainActivity extends Activity {
         } });
     }
 
+    private void chooseAppearance(String mode) {
+        getSharedPreferences(APP_PREFS, 0).edit().putString(APPEARANCE_KEY, mode).apply();
+        recreate();
+    }
+
     private Switch addSwitchRow(LinearLayout parent, String title, String subtitle, final String key, boolean fallback, final View.OnClickListener after) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
@@ -359,8 +411,8 @@ public final class MainActivity extends Activity {
         final Switch sw = new Switch(this);
         sw.setShowText(false);
         sw.setChecked(appFlag(key, fallback));
-        sw.setThumbTintList(new ColorStateList(new int[][]{ {android.R.attr.state_checked}, {-android.R.attr.state_checked} }, new int[]{ACCENT, Color.rgb(121,116,126)}));
-        sw.setTrackTintList(new ColorStateList(new int[][]{ {android.R.attr.state_checked}, {-android.R.attr.state_checked} }, new int[]{Color.rgb(220,205,243), Color.rgb(231,224,236)}));
+        sw.setThumbTintList(new ColorStateList(new int[][]{ {android.R.attr.state_checked}, {-android.R.attr.state_checked} }, new int[]{ACCENT, SWITCH_THUMB_OFF}));
+        sw.setTrackTintList(new ColorStateList(new int[][]{ {android.R.attr.state_checked}, {-android.R.attr.state_checked} }, new int[]{SWITCH_TRACK_ON, SWITCH_TRACK_OFF}));
         sw.setContentDescription(title);
         row.addView(sw, new LinearLayout.LayoutParams(dp(56), dp(48)));
         sw.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) {
@@ -483,7 +535,7 @@ public final class MainActivity extends Activity {
         glassBlobA.setVisibility(View.GONE); glassBlobB.setVisibility(View.GONE); glassSheen.setVisibility(View.GONE);
         GradientDrawable capsule = new GradientDrawable();
         capsule.setCornerRadius(dp(29));
-        capsule.setColor(Color.rgb(230, 232, 237));
+        capsule.setColor(NAV_ACTIVE_BG);
         navIndicator.setBackground(capsule);
         for (int i = 0; i < navButtons.length; i++) {
             Button b = navButtons[i];
@@ -679,7 +731,7 @@ public final class MainActivity extends Activity {
                 b.setTextColor(active ? ROUTE_ON_ACTIVE[i] : ROUTE_ON_CONTAINER[i]);
                 g.setColor(active ? ROUTE_ACTIVE[i] : ROUTE_CONTAINER[i]);
                 g.setCornerRadius(dp(20));
-                g.setStroke(dp(active ? 2 : 1), active ? Color.rgb(180, 209, 249) : LINE);
+                g.setStroke(dp(active ? 2 : 1), active ? ROUTE_ACTIVE_STROKE : LINE);
             } else {
                 b.setTextColor(active ? ON_ACCENT : BLUE_DARK);
                 g.setColor(active ? ACCENT : IDLE); g.setCornerRadius(dp(22));
@@ -692,13 +744,14 @@ public final class MainActivity extends Activity {
         if (phase == null) return;
         metrics.setVisibility(View.VISIBLE);
         markChoice(routeButtons, ReceiverService.preferredRoute);
+        if (appearanceButtons != null) markChoice(appearanceButtons, appearanceMode());
         updateParamSummary();
         updateCodecPanels();
         boolean rootMode = "alsa".equals(ReceiverService.engineMode);
         boolean working = ReceiverService.active && (rootMode ? ReceiverService.rootAlsaRunning : ReceiverService.usbReady);
         phase.setText(working ? "工作中" : ReceiverService.phase);
         GradientDrawable heroBg = new GradientDrawable();
-        heroBg.setColor(working ? Color.rgb(220, 244, 228) : Color.rgb(255, 242, 216));
+        heroBg.setColor(working ? HERO_ACTIVE_BG : HERO_IDLE_BG);
         heroBg.setCornerRadius(dp(24));
         if (statusCardView != null) statusCardView.setBackground(heroBg);
         if (rootMode) {
@@ -733,24 +786,24 @@ public final class MainActivity extends Activity {
                 if ("sending".equals(micState)) {
                     micText = "正在发送";
                     micMetaText = "手机 → 电脑 · " + String.format(java.util.Locale.US, "%.1f", PhoneMic.framesSent() / 48000.0) + " 秒";
-                    micBg = Color.rgb(220, 244, 228);
+                    micBg = HERO_ACTIVE_BG;
                 } else {
                     micText = "connecting".equals(micState) ? "正在连接" : "等待电脑";
                     micMetaText = "手机麦克风已开启";
-                    micBg = Color.rgb(255, 242, 216);
+                    micBg = HERO_IDLE_BG;
                 }
             } else if ("error".equals(micState)) {
                 micText = "无法开启";
                 micMetaText = PhoneMic.error().length() > 0 ? PhoneMic.error() : "麦克风无法启动";
-                micBg = Color.rgb(255, 232, 232);
+                micBg = HERO_ERROR_BG;
             } else if (micPermissionDenied) {
                 micText = "需要麦克风权限";
                 micMetaText = "点下方按钮授权";
-                micBg = Color.rgb(255, 232, 232);
+                micBg = HERO_ERROR_BG;
             } else {
                 micText = "未开启";
                 micMetaText = "手机 → 电脑";
-                micBg = Color.rgb(255, 242, 216);
+                micBg = HERO_IDLE_BG;
             }
             micStatus.setText(micText);
             micStatus.setTextColor(TEXT);
@@ -774,6 +827,11 @@ public final class MainActivity extends Activity {
         micPermissionDenied = !granted;
         if (granted) sendAction(ReceiverService.ACTION_MIC_START);
         render();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle outState) {
+        outState.putInt("currentPage", currentPage);
+        super.onSaveInstanceState(outState);
     }
 
     @Override protected void onResume() {
