@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="LAN Audio Bridge"
+           Language="2052"
+           Codepage="936"
+           Version="1.0.0"
+           Manufacturer="LAN Audio Bridge"
+           UpgradeCode="{95C0F811-5A6A-5560-BAD2-E28FA763D13B}">
+    <Package InstallerVersion="500"
+             Compressed="yes"
+             InstallScope="perUser"
+             InstallPrivileges="limited"
+             Platform="x64"
+             Description="LAN Audio Bridge - local web console, tray service, and audio sender"
+             Comments="Per-user Windows Installer package for LAN Audio Bridge." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon" SourceFile="$(var.SourceDir)\app\app.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPCOMMENTS" Value="LAN Audio Bridge - Windows to Android audio bridge, phone microphone, local web console" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/luvhx/LAN-Audio-Bridge" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+    <UIRef Id="WixUI_InstallDir" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of LAN Audio Bridge is already installed."
+                  AllowSameVersionUpgrades="yes" />
+
+    <CustomAction Id="StopBridgeProcess" Directory="INSTALLFOLDER"
+                  ExeCommand="[SystemFolder]taskkill.exe /F /T /IM LanAudioBridge.exe"
+                  Execute="immediate" Return="ignore" />
+    <CustomAction Id="StopSenderProcess" Directory="INSTALLFOLDER"
+                  ExeCommand="[SystemFolder]taskkill.exe /F /T /IM LanAudioSender.exe"
+                  Execute="immediate" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="StopBridgeProcess" Before="InstallValidate">1</Custom>
+      <Custom Action="StopSenderProcess" Before="InstallValidate">1</Custom>
+    </InstallExecuteSequence>
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsFolder" Name="Programs">
+          <Directory Id="INSTALLFOLDER" Name="LAN Audio Bridge">
+            <Component Id="ApplicationDocs" Guid="{02F9DB52-61A4-558D-B155-3E65B6CC9AEB}">
+              <File Id="ReadmeFile" Source="$(var.SourceDir)\README.md" Name="README.md" DefaultVersion="1.0.0.0" />
+              <File Id="NoticesFile" Source="$(var.SourceDir)\THIRD_PARTY_NOTICES.md" Name="THIRD_PARTY_NOTICES.md" DefaultVersion="1.0.0.0" />
+              <File Id="ConcentusNoticeFile" Source="$(var.SourceDir)\THIRD_PARTY_NOTICES-Concentus.txt" Name="THIRD_PARTY_NOTICES-Concentus.txt" DefaultVersion="1.0.0.0" />
+              <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+              <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+              <RegistryValue Root="HKCU" Key="Software\LAN Audio Bridge\MSI\Components" Name="ApplicationDocs"
+                             Type="integer" Value="1" KeyPath="yes" />
+            </Component>
+            <Directory Id="AppFolder" Name="app">
+              <Component Id="ApplicationBinaries" Guid="{C0B76FA1-0285-5937-9C80-5B5AAD6D9C5A}">
+                <File Id="BridgeExe" Source="$(var.SourceDir)\app\LanAudioBridge.exe" Name="LanAudioBridge.exe" DefaultVersion="1.0.0.0" />
+                <File Id="BridgeNAudio" Source="$(var.SourceDir)\app\NAudio.dll" Name="NAudio.dll" DefaultVersion="1.0.0.0" />
+                <File Id="BridgeIcon" Source="$(var.SourceDir)\app\app.ico" Name="app.ico" DefaultVersion="1.0.0.0" />
+                <RemoveFolder Id="RemoveAppFolder" On="uninstall" />
+                <RegistryValue Root="HKCU" Key="Software\LAN Audio Bridge\MSI\Components" Name="ApplicationBinaries"
+                               Type="integer" Value="1" KeyPath="yes" />
+              </Component>
+              <Directory Id="WebFolder" Name="web">
+                <Component Id="WebConsoleAssets" Guid="{1D085750-708A-58E0-AFF1-A2C6B051198E}">
+                  <File Id="WebIndex" Source="$(var.SourceDir)\app\web\index.html" Name="index.html" DefaultVersion="1.0.0.0" />
+                  <File Id="WebAppJs" Source="$(var.SourceDir)\app\web\app.js" Name="app.js" DefaultVersion="1.0.0.0" />
+                  <File Id="WebStyles" Source="$(var.SourceDir)\app\web\styles.css" Name="styles.css" DefaultVersion="1.0.0.0" />
+                  <RemoveFolder Id="RemoveWebFolder" On="uninstall" />
+                  <RegistryValue Root="HKCU" Key="Software\LAN Audio Bridge\MSI\Components" Name="WebConsoleAssets"
+                                 Type="integer" Value="1" KeyPath="yes" />
+                </Component>
+              </Directory>
+            </Directory>
+            <Directory Id="SenderFolder" Name="sender">
+              <Component Id="SenderBinaries" Guid="{C5BF2D8A-B53D-5782-BE41-3136FB7261D8}">
+                <File Id="SenderExe" Source="$(var.SourceDir)\sender\LanAudioSender.exe" Name="LanAudioSender.exe" DefaultVersion="1.0.0.0" />
+                <File Id="SenderNAudio" Source="$(var.SourceDir)\sender\NAudio.dll" Name="NAudio.dll" DefaultVersion="1.0.0.0" />
+                <File Id="SenderConcentus" Source="$(var.SourceDir)\sender\Concentus.dll" Name="Concentus.dll" DefaultVersion="1.0.0.0" />
+                <File Id="SenderEndpoint" Source="$(var.SourceDir)\sender\LanAudioEndpoint.exe" Name="LanAudioEndpoint.exe" DefaultVersion="1.0.0.0" />
+                <File Id="SenderSetDefault" Source="$(var.SourceDir)\sender\SetDefaultAudio.exe" Name="SetDefaultAudio.exe" DefaultVersion="1.0.0.0" />
+                <File Id="SenderEnsureStartup" Source="$(var.SourceDir)\sender\Ensure-StartupShortcut.ps1" Name="Ensure-StartupShortcut.ps1" DefaultVersion="1.0.0.0" />
+                <File Id="SenderRestoreAudio" Source="$(var.SourceDir)\sender\Restore-LocalAudio.ps1" Name="Restore-LocalAudio.ps1" DefaultVersion="1.0.0.0" />
+                <File Id="SenderRunScript" Source="$(var.SourceDir)\sender\run-sender.ps1" Name="run-sender.ps1" DefaultVersion="1.0.0.0" />
+                <RemoveFolder Id="RemoveSenderFolder" On="uninstall" />
+                <RegistryValue Root="HKCU" Key="Software\LAN Audio Bridge\MSI\Components" Name="SenderBinaries"
+                               Type="integer" Value="1" KeyPath="yes" />
+              </Component>
+            </Directory>
+            <Component Id="LegacyInstallCleanup" Guid="{4957600C-AD13-5304-8725-0D327DDCD2B1}">
+              <RemoveFile Id="RemoveLegacyWizardExe" Name="driver-wizard.exe" On="install" />
+              <RemoveFile Id="RemoveLegacyUninstallScript" Name="uninstall.ps1" On="install" />
+              <RemoveRegistryKey Id="RemoveLegacyUninstallEntry" Root="HKCU"
+                                 Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\LANAudioBridge"
+                                 Action="removeOnInstall" />
+              <RegistryValue Root="HKCU" Key="Software\LAN Audio Bridge\MSI" Name="LegacyCleanup"
+                             Type="integer" Value="1" KeyPath="yes" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+
+      <Directory Id="ProgramMenuFolder">
+        <Component Id="LegacyStartMenuCleanup" Guid="{87C596E4-DAF4-5C21-9C67-90EE339312CB}">
+          <RemoveFile Id="RemoveLegacyProgramShortcut" Name="LAN Audio Bridge.lnk" On="install" />
+          <RemoveFile Id="RemoveLegacyWizardShortcut" Name="虚拟声卡驱动向导.lnk" On="install" />
+          <RegistryValue Root="HKCU" Key="Software\LAN Audio Bridge\MSI" Name="LegacyStartMenuCleanup"
+                         Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+        <Directory Id="ApplicationProgramsFolder" Name="LAN Audio Bridge">
+          <Component Id="StartMenuShortcut" Guid="{98A690FB-59CE-5950-AE56-2E7FB4A8D26B}">
+            <Shortcut Id="ApplicationStartMenuShortcut" Name="LAN Audio Bridge"
+                      Description="Open LAN Audio Bridge"
+                      Target="[INSTALLFOLDER]app\LanAudioBridge.exe" WorkingDirectory="AppFolder" Icon="AppIcon" />
+            <RemoveFolder Id="RemoveApplicationProgramsFolder" On="uninstall" />
+            <RegistryValue Root="HKCU" Key="Software\LAN Audio Bridge\MSI" Name="StartMenuShortcut"
+                           Type="integer" Value="1" KeyPath="yes" />
+          </Component>
+        </Directory>
+      </Directory>
+
+      <Directory Id="DesktopFolder">
+        <Component Id="DesktopShortcut" Guid="{7CF01EC2-F2E8-5567-B846-1BEBAEBF4DB0}">
+          <Shortcut Id="ApplicationDesktopShortcut" Name="LAN Audio Bridge"
+                    Description="Open LAN Audio Bridge"
+                    Target="[INSTALLFOLDER]app\LanAudioBridge.exe" WorkingDirectory="AppFolder" Icon="AppIcon" />
+          <RegistryValue Root="HKCU" Key="Software\LAN Audio Bridge\MSI" Name="DesktopShortcut"
+                         Type="integer" Value="1" KeyPath="yes" />
+        </Component>
+      </Directory>
+    </Directory>
+
+    <Feature Id="ProductFeature" Title="LAN Audio Bridge" Level="1">
+      <ComponentRef Id="ApplicationDocs" />
+      <ComponentRef Id="ApplicationBinaries" />
+      <ComponentRef Id="WebConsoleAssets" />
+      <ComponentRef Id="SenderBinaries" />
+      <ComponentRef Id="LegacyInstallCleanup" />
+      <ComponentRef Id="LegacyStartMenuCleanup" />
+      <ComponentRef Id="StartMenuShortcut" />
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+  </Product>
+</Wix>

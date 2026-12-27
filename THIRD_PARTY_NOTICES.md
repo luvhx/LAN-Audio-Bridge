@@ -21,13 +21,14 @@ release ZIPs also contain or depend on the following third-party components:
   dynamically by the receiver; up-to-date library sources are available from
   https://www.alsa-project.org/ and the Alpine Linux package archive.
 - **VB-Audio Virtual Cable** — Copyright Vincent Burel / VB-Audio. The original,
-  unmodified `VBCABLE_Driver_Pack43.zip` is redistributed as-is for use with the
-  optional Windows driver wizard. VB-CABLE is donationware; its `readme.txt`
+  unmodified `VBCABLE_Driver_Pack43.zip` is redistributed as-is with the portable
+  package and the optional MSI driver launcher. VB-CABLE is donationware; its `readme.txt`
   permits copying/diffusing the package as-is, but not integrating it into
-  another software installation procedure without author agreement. The
-  installer therefore does not modify or silently install the driver: the
-  wizard only launches the original vendor setup, which requests administrator
-  permission and presents the vendor terms. Source: https://vb-audio.com/Cable/
+  another software installation procedure without author agreement. The main
+  application MSI does not contain or install the driver; the separate driver
+  launcher MSI uses native Windows Installer UI and lifecycle, but only launches
+  the original vendor setup for the actual driver installation. The vendor setup
+  requests administrator permission and presents its own terms. Source: https://vb-audio.com/Cable/
 - **xDuoo / Link3** are product names of their respective owner. This is an
   independent hobby project, not affiliated with or endorsed by xDuoo.
 
