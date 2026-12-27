@@ -48,7 +48,10 @@ Copy-Item "$app\AndroidManifest.xml" "$stage\AndroidManifest.xml" -Force
 Copy-Item $androidJar "$stage\android.jar" -Force
 Copy-Item "$build\dex\classes.dex" "$stage\classes.dex" -Force
 Copy-Item $assets "$stage\assets" -Recurse -Force
-& "$bt\aapt2.exe" link -o "$stage\base.apk" --manifest "$stage\AndroidManifest.xml" -I "$stage\android.jar" -A "$stage\assets" --min-sdk-version 26 --target-sdk-version 34
+Copy-Item "$app\res" "$stage\res" -Recurse -Force
+& "$bt\aapt2.exe" compile --dir "$stage\res" -o "$stage\compiled-res.zip"
+if ($LASTEXITCODE -ne 0) { throw 'aapt2 compile failed' }
+& "$bt\aapt2.exe" link -o "$stage\base.apk" --manifest "$stage\AndroidManifest.xml" -I "$stage\android.jar" -A "$stage\assets" -R "$stage\compiled-res.zip" --min-sdk-version 26 --target-sdk-version 34
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
 & 'C:\Users\Ym\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\python\python.exe' -c "import zipfile,sys; a=zipfile.ZipFile(sys.argv[1],'a',compression=zipfile.ZIP_DEFLATED); a.write(sys.argv[2],'classes.dex'); a.close()" "$stage\base.apk" "$stage\classes.dex"
 if ($LASTEXITCODE -ne 0) { throw 'adding classes.dex failed' }
