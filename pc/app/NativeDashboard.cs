@@ -33,19 +33,19 @@ namespace LanAudioBridge
         private bool polling;
         private bool busy;
         private Dictionary<string, object> state;
-        private TextBlock ActionStatus, DefaultOutputText, LatencyFramesText, PhoneHead, PhoneHint, SenderBadgeText, HeaderTitle;
+        private TextBlock ActionStatus, DefaultOutputText, LatencyFramesText, PhoneHead, PhoneHint, SenderBadgeText;
         private TextBlock PhDelay, PhErrors, PhFormat, PhInserted, PhLatency, PhMode, PhPid, PhState, PhStatsAge, PhUnderruns, PhUsb, PhWake;
         private Button BtnAdvanced, BtnApplyForce, BtnApplyLatency, BtnAutoForce, BtnBackendAlsa, BtnBackendAndroid, BtnCable, BtnDiscover, BtnLocal, BtnRefresh, BtnSave, BtnToggle, BtnTone;
         private Button Preset50, Preset100, Preset200, Preset300, Preset500, Preset1000;
         private Button TransportStable, TransportLow, TransportHiFi;
         private TextBlock TransportPresetText;
-        private Button TabConsole, TabAdvanced, TabLogs;
+        private Button BtnUniLogs;
+        private Window logsWindow;
         private TextBox CaptureBufferBox, DestBox, EndpointBox, ForceChannels, ForceDevice, ForceRate, LatencyBox, LogView, PortBox;
         private ComboBox DeviceCombo, ForceFormat;
         private CheckBox AutoStartCheck, PolicyMax;
         private StackPanel AdvancedPanel;
         private Grid Page;
-        private string narrowCard = "sender";
         private Grid LogsPage;
         private Border AdvancedPage;
         private Border PhoneCard, PhonePanel, SenderBadgeBorder, SenderCard;
@@ -123,6 +123,9 @@ namespace LanAudioBridge
                 object named = parsed.FindName(field.Name);
                 if (named != null && field.FieldType.IsInstanceOfType(named)) field.SetValue(this, named);
             }
+            // Logs are hosted in a separate owned window, not inline in the
+            // dashboard. Detach the parsed log view until the button opens it.
+            if (LogsPage != null && LogsPage.Parent is Panel) ((Panel)LogsPage.Parent).Children.Remove(LogsPage);
             Title = "LAN Audio Bridge";
             MinWidth = 920;
             MinHeight = 760;
@@ -192,9 +195,7 @@ namespace LanAudioBridge
             };
             BtnBackendAndroid.Click += delegate { SelectBackend("android"); };
             BtnBackendAlsa.Click += delegate { SelectBackend("alsa"); };
-            TabConsole.Click += delegate { ShowPage("console"); };
-            TabAdvanced.Click += delegate { ShowPage("advanced"); };
-            TabLogs.Click += delegate { ShowPage("logs"); };
+            BtnUniLogs.Click += delegate { ShowLogsWindow(); };
             foreach (Button b in presets) b.Click += delegate(object s, RoutedEventArgs e)
             {
                 LatencyBox.Text = Convert.ToString(((Button)s).Tag);
@@ -210,16 +211,46 @@ namespace LanAudioBridge
             };
         }
 
-        private void ShowPage(string page)
+        private void ShowLogsWindow()
         {
-            Page.Visibility = page == "console" ? Visibility.Visible : Visibility.Collapsed;
-            AdvancedPage.Visibility = page == "advanced" ? Visibility.Visible : Visibility.Collapsed;
-            LogsPage.Visibility = page == "logs" ? Visibility.Visible : Visibility.Collapsed;
-            HeaderTitle.Text = page == "logs" ? "运行日志" : page == "advanced" ? "高级设置" : "状态与发送";
-            TabConsole.Style = (Style)FindResource(page == "console" ? "NavTabActive" : "NavTab");
-            TabAdvanced.Style = (Style)FindResource(page == "advanced" ? "NavTabActive" : "NavTab");
-            TabLogs.Style = (Style)FindResource(page == "logs" ? "NavTabActive" : "NavTab");
-            if (page == "logs") Dispatcher.BeginInvoke(new Action(delegate { LogView.ScrollToEnd(); }));
+            if (logsWindow != null)
+            {
+                if (logsWindow.WindowState == WindowState.Minimized) logsWindow.WindowState = WindowState.Normal;
+                logsWindow.Show();
+                logsWindow.Activate();
+                LogView.ScrollToEnd();
+                return;
+            }
+            Window w = new Window
+            {
+                Title = "运行日志 - LAN Audio Bridge",
+                Width = 820,
+                Height = 620,
+                MinWidth = 520,
+                MinHeight = 360,
+                Owner = this,
+                ShowInTaskbar = false,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner,
+                Background = Background,
+                FontFamily = FontFamily,
+                Icon = Icon,
+                UseLayoutRounding = true,
+                SnapsToDevicePixels = true
+            };
+            LogsPage.Visibility = Visibility.Visible;
+            w.Content = LogsPage;
+            w.Closing += delegate
+            {
+                if (object.ReferenceEquals(w.Content, LogsPage)) w.Content = null;
+            };
+            w.Closed += delegate
+            {
+                if (object.ReferenceEquals(logsWindow, w)) logsWindow = null;
+            };
+            logsWindow = w;
+            w.Show();
+            w.Activate();
+            Dispatcher.BeginInvoke(new Action(delegate { LogView.ScrollToEnd(); }));
         }
 
         private string Request(string method, string path, string body)
@@ -341,7 +372,7 @@ namespace LanAudioBridge
 
         private void SetButtonsEnabled(bool enabled)
         {
-            foreach (Button b in new[] { BtnSave, BtnToggle, BtnTone, BtnCable, BtnLocal, BtnDiscover, BtnRefresh, BtnApplyLatency, BtnApplyForce, BtnAutoForce, BtnBackendAndroid, BtnBackendAlsa, BtnUniDiscover, BtnUniSave, BtnUniToggle, BtnUniTone, BtnUniCable, BtnUniLocal, BtnUniMic })
+            foreach (Button b in new[] { BtnSave, BtnToggle, BtnTone, BtnCable, BtnLocal, BtnDiscover, BtnRefresh, BtnApplyLatency, BtnApplyForce, BtnAutoForce, BtnBackendAndroid, BtnBackendAlsa, BtnUniDiscover, BtnUniSave, BtnUniToggle, BtnUniTone, BtnUniCable, BtnUniLocal, BtnUniMic, BtnUniLogs })
                 if (b != null) b.IsEnabled = enabled;
             if (UniAutoStartCheck != null) UniAutoStartCheck.IsEnabled = enabled;
         }
@@ -829,46 +860,10 @@ namespace LanAudioBridge
 
         private void ApplyResponsive(double width)
         {
-            double contentWidth = Math.Min(900, Math.Max(620, width - 232 - 56));
+            double contentWidth = Math.Min(900, Math.Max(620, width - 56));
             if (UnifiedPanel != null) UnifiedPanel.Width = contentWidth;
             if (HeaderPanel != null) HeaderPanel.Width = contentWidth;
-            if (ResponsiveGrid == null) return;
-            // Keep both sender and receiver cards visible at the default
-            // 960-DIP window on a 150% DPI display; allow switching below it.
-            bool wide = width >= 930;
-            ResponsiveGrid.ColumnDefinitions.Clear();
-            if (wide)
-            {
-                ResponsiveGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                ResponsiveGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
-                ResponsiveGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                ResponsiveGrid.RowDefinitions.Clear();
-                ResponsiveGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                Grid.SetColumn(SenderCard, 0); Grid.SetColumn(PhoneCard, 2);
-                Grid.SetRow(SenderCard, 0); Grid.SetRow(PhoneCard, 0);
-                PhoneCard.Margin = new Thickness(0);
-                SenderCard.Visibility = Visibility.Visible;
-                PhoneCard.Visibility = Visibility.Visible;
-                StatusGrid.Columns = 3;
-                Page.Margin = new Thickness(28, 10, 28, 12);
-            }
-            else
-            {
-                ResponsiveGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                ResponsiveGrid.RowDefinitions.Clear();
-                ResponsiveGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                Grid.SetColumn(SenderCard, 0); Grid.SetColumn(PhoneCard, 0);
-                Grid.SetRow(SenderCard, 0); Grid.SetRow(PhoneCard, 0);
-                PhoneCard.Margin = new Thickness(0);
-                bool phone = narrowCard == "phone";
-                SenderCard.Visibility = phone ? Visibility.Collapsed : Visibility.Visible;
-                PhoneCard.Visibility = phone ? Visibility.Visible : Visibility.Collapsed;
-                StatusGrid.Columns = width < 680 ? 2 : 4;
-                double edge = width < 940 ? 16 : 22;
-                Page.Margin = new Thickness(edge, 10, edge, 12);
-            }
         }
-
         private const string Xaml = @"
 <Window xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
   <Window.Resources>
@@ -912,27 +907,12 @@ namespace LanAudioBridge
     <Style x:Key='NavTabActive' TargetType='Button' BasedOn='{StaticResource NavTab}'><Setter Property='Foreground' Value='#0067C0'/><Setter Property='FontWeight' Value='SemiBold'/><Setter Property='Background' Value='#F0F0F0'/><Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'><Grid><Border x:Name='Bg' Background='{TemplateBinding Background}' CornerRadius='4'/><Border x:Name='Rail' Width='3' Height='18' CornerRadius='1.5' Background='#0067C0' HorizontalAlignment='Left' VerticalAlignment='Center'/><ContentPresenter Margin='{TemplateBinding Padding}' HorizontalAlignment='Left' VerticalAlignment='Center'/></Grid><ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bg' Property='Background' Value='#EAEAEA'/></Trigger><Trigger Property='IsPressed' Value='True'><Setter TargetName='Bg' Property='Background' Value='#E0E0E0'/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
   </Window.Resources>
   <Grid x:Name='RootFrame' Background='#F3F3F3'>
-    <Grid.ColumnDefinitions><ColumnDefinition Width='232'/><ColumnDefinition Width='*'/></Grid.ColumnDefinitions>
-    <Border Grid.Column='0' Background='#F9F9F9' BorderBrush='#E5E5E5' BorderThickness='0,0,1,0'><Grid Margin='12,22,12,16'>
-      <Grid.RowDefinitions><RowDefinition Height='Auto'/><RowDefinition Height='Auto'/><RowDefinition Height='*'/><RowDefinition Height='Auto'/></Grid.RowDefinitions>
-      <StackPanel Grid.Row='0' Margin='8,0,8,28'>
-        <StackPanel Orientation='Horizontal'>
-          <Border Width='36' Height='36' CornerRadius='8' Margin='0,0,10,0' Background='#0067C0'><Viewbox Width='24' Height='24'><Canvas Width='48' Height='48'><Path Data='M 6,26 L 13,26 L 17,16 L 22,35 L 27,9 L 31,31 L 35,22 L 39,26 L 43,26' Stroke='White' StrokeThickness='3.8' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'/></Canvas></Viewbox></Border>
-          <StackPanel VerticalAlignment='Center'><TextBlock Text='LAN Audio Bridge' Foreground='#1C1C1C' FontFamily='Segoe UI Variable Display, Segoe UI' FontWeight='SemiBold' FontSize='17'/></StackPanel>
-        </StackPanel>
-      </StackPanel>
-      <StackPanel Grid.Row='1'>
-        
-        <Button x:Name='TabConsole' Style='{StaticResource NavTabActive}' Margin='0,0,0,4'><StackPanel Orientation='Horizontal'><TextBlock Text='&#xE80F;' FontFamily='Segoe Fluent Icons' FontSize='16' Margin='0,0,12,0'/><TextBlock Text='状态与发送'/></StackPanel></Button>
-        <Button x:Name='TabAdvanced' Content='高级设置' Style='{StaticResource NavTab}' Margin='0,0,0,4' Visibility='Collapsed'/>
-        <Button x:Name='TabLogs' Style='{StaticResource NavTab}' Margin='0,0,0,4'><StackPanel Orientation='Horizontal'><TextBlock Text='&#xE8A5;' FontFamily='Segoe Fluent Icons' FontSize='16' Margin='0,0,12,0'/><TextBlock Text='运行日志'/></StackPanel></Button>
-      </StackPanel>
-          </Grid></Border>
-    <Grid Grid.Column='1'>
+    
+    <Grid>
       <Grid.RowDefinitions><RowDefinition Height='Auto'/><RowDefinition Height='*'/></Grid.RowDefinitions>
       <StackPanel x:Name='HeaderPanel' Grid.Row='0' Width='900' HorizontalAlignment='Center'>
         <Border Margin='28,28,28,0' Padding='0' Background='Transparent' BorderThickness='0'><Grid><Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='Auto'/></Grid.ColumnDefinitions>
-          <StackPanel><TextBlock x:Name='HeaderTitle' Text='状态与发送' Foreground='#1C1C1C' FontFamily='Segoe UI Variable Display, Segoe UI' FontWeight='SemiBold' FontSize='30'/></StackPanel>
+          <StackPanel Orientation='Horizontal'><Border Width='36' Height='36' CornerRadius='8' Margin='0,0,11,0' Background='#0067C0'><Viewbox Width='24' Height='24'><Canvas Width='48' Height='48'><Path Data='M 6,26 L 13,26 L 17,16 L 22,35 L 27,9 L 31,31 L 35,22 L 39,26 L 43,26' Stroke='White' StrokeThickness='3.8' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round'/></Canvas></Viewbox></Border><TextBlock Text='LAN Audio Bridge' Foreground='#1C1C1C' FontFamily='Segoe UI Variable Display, Segoe UI' FontWeight='SemiBold' FontSize='26' VerticalAlignment='Center'/></StackPanel>
           <Border x:Name='SenderBadgeBorder' Grid.Column='1' Background='#F0F0F0' CornerRadius='4' Padding='12,7' VerticalAlignment='Center'><StackPanel Orientation='Horizontal'><Ellipse x:Name='SenderBadgeDot' Width='8' Height='8' Fill='#757575' Margin='0,0,8,0'/><TextBlock x:Name='SenderBadgeText' Text='检查发送状态' Foreground='#202020' FontWeight='SemiBold' FontSize='12.5'/></StackPanel></Border>
         </Grid></Border>
       </StackPanel>
@@ -976,6 +956,7 @@ namespace LanAudioBridge
     <StackPanel Orientation='Horizontal' VerticalAlignment='Center'><TextBlock x:Name='UniLatencyValue' Text='—' FontSize='24' FontWeight='SemiBold' Foreground='#1C1C1C'/><TextBlock x:Name='UniLatencyFramesText' Text='' FontSize='12.5' Foreground='#616161' Margin='12,0,0,0' VerticalAlignment='Bottom'/></StackPanel>
     
   </StackPanel></Border>
+  <Button x:Name='BtnUniLogs' Content='查看运行日志' Style='{StaticResource Secondary}' Height='36' Margin='0,8,0,0'/>
 </StackPanel></ScrollViewer>
 <Grid x:Name='ResponsiveGrid' Margin='0,12,0,0' Visibility='Collapsed'>
         <Grid.ColumnDefinitions><ColumnDefinition Width='*'/><ColumnDefinition Width='22'/><ColumnDefinition Width='*'/></Grid.ColumnDefinitions>
