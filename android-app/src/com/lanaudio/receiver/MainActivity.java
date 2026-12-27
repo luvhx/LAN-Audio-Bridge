@@ -872,7 +872,7 @@ public final class MainActivity extends Activity {
             glyphPaint.setAlpha(255);
             glyphPaint.setStrokeWidth(dp(1.95f));
             switch (index) {
-                case 0: drawReceive(canvas, cx, iconCy); break;
+                case 0: drawPlay(canvas, cx, iconCy); break;
                 case 1: drawMicrophone(canvas, cx, iconCy); break;
                 case 2: drawSliders(canvas, cx, iconCy); break;
                 default: drawGear(canvas, cx, iconCy); break;
@@ -882,14 +882,12 @@ public final class MainActivity extends Activity {
             canvas.drawText(label, cx, dp(50f), labelPaint);
         }
 
-        /** Incoming arrow settling into a shallow tray. */
-        private void drawReceive(Canvas canvas, float cx, float cy) {
-            canvas.drawLine(cx, cy - dp(9f), cx, cy + dp(3.2f), glyphPaint);
-            canvas.drawLine(cx - dp(4.2f), cy - dp(0.9f), cx, cy + dp(3.0f), glyphPaint);
-            canvas.drawLine(cx + dp(4.2f), cy - dp(0.9f), cx, cy + dp(3.0f), glyphPaint);
-            canvas.drawLine(cx - dp(9f), cy + dp(4f), cx - dp(9f), cy + dp(9f), glyphPaint);
-            canvas.drawLine(cx - dp(9f), cy + dp(9f), cx + dp(9f), cy + dp(9f), glyphPaint);
-            canvas.drawLine(cx + dp(9f), cy + dp(9f), cx + dp(9f), cy + dp(4f), glyphPaint);
+        /** Right-pointing playback triangle, outlined to match the other line icons. */
+        private void drawPlay(Canvas canvas, float cx, float cy) {
+            float halfW = dp(7.535f), halfH = dp(8.7f);
+            canvas.drawLine(cx - halfW, cy - halfH, cx - halfW, cy + halfH, glyphPaint);
+            canvas.drawLine(cx - halfW, cy + halfH, cx + halfW, cy, glyphPaint);
+            canvas.drawLine(cx + halfW, cy, cx - halfW, cy - halfH, glyphPaint);
         }
 
         private void drawMicrophone(Canvas canvas, float cx, float cy) {
