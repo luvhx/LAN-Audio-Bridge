@@ -455,7 +455,7 @@ public final class MainActivity extends Activity {
         navButtons = new Button[4];
         micNavIcon = new MicNavSpan(dp(25), TEXT);
         String[] icons = new String[]{"⌂", "", "☰︎", "⚙︎"};
-        String[] names = new String[]{"开始", "麦克风", "参数", "设置"};
+        String[] names = new String[]{"接收", "麦克风", "参数", "设置"};
         for (int i = 0; i < names.length; i++) {
             final int index = i;
             SpannableStringBuilder navText = new SpannableStringBuilder();
@@ -875,8 +875,10 @@ public final class MainActivity extends Activity {
 
         @Override public void draw(Canvas canvas, CharSequence text, int start, int end, float x,
                                    int top, int baseline, int bottom, Paint textPaint) {
-            float w = size, h = size;
-            float left = x, topY = baseline - h * 0.90f;
+            // Keep the 25dp text-slot metrics so the label baseline stays level,
+            // but fit the visible glyph to the other tab icons (about 44x58px).
+            float w = size * 0.83f, h = size * 0.815f;
+            float left = x + (size - w) * 0.5f, topY = baseline - h * 0.94f;
             float cx = left + w * 0.5f;
             paint.setColor(color);
             paint.setAlpha(255);
